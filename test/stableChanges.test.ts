@@ -22,7 +22,7 @@ const plan = (text: string, from = RC2, to = STABLE) => {
 
 describe("3.7.0 is a tracked release", () => {
 	it("follows rc.2 with the rc.2+1 build between them", () => {
-		expect(RELEASES.slice(-3).map((r) => r.version)).toEqual([RC2, "3.7.0-rc.2+1", STABLE]);
+		expect(RELEASES.slice(-5, -2).map((r) => r.version)).toEqual([RC2, "3.7.0-rc.2+1", STABLE]);
 		for (const v of [STABLE, "3.7.0(CAN0)", "3.7.0-rc.2+1"]) expect(isTrackedRelease(v), v).toBe(true);
 	});
 

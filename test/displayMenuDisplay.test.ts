@@ -306,6 +306,25 @@ describe("MenuDisplay: alter (encoder adjusts a value)", () => {
 });
 
 describe("MenuDisplay: files", () => {
+	// RRF 3.7.1-rc.1 (commit 43a6b4fa8): the "menu" cut searches the action as written, not the command after #0 became a path.
+	it("a file whose name contains \"menu\" is not cut out of the command (3.7.1-rc.1)", () => {
+		const names = { "/gcodes/": [{ name: "menu_stand.gcode", isDirectory: false }] } as Record<string, Array<{ name: string; isDirectory: boolean }>>;
+		const { d, sent } = open({ main: "files R0 N3 I\"/gcodes\" A\"M32 #0\"" }, { listDirectory: (p) => names[p] });
+		d.refresh();
+		d.encoder(1);
+		d.encoder(0);
+		expect(sent).toEqual(["M32 \"/gcodes/menu_stand.gcode\""]);
+	});
+
+	it("a menu action after the #0 is still cut there and the L file appended, whatever the file is called", () => {
+		const names = { "/gcodes/": [{ name: "menu_stand.gcode", isDirectory: false }] } as Record<string, Array<{ name: string; isDirectory: boolean }>>;
+		const { d, sent } = open({ main: "files R0 N3 I\"/gcodes\" A\"M98 #0 menu\" L\"sub\"", sub: "text T\"s\"" }, { listDirectory: (p) => names[p] });
+		d.refresh();
+		d.encoder(1);
+		d.encoder(0);
+		expect((sent[0] ?? "").startsWith("M98 \"/gcodes/menu_stand.gcode\" ")).toBe(true);
+	});
+
 	const listing = {
 		"/gcodes/": [{ name: "a.gcode", isDirectory: false }, { name: "sub", isDirectory: true }, { name: ".hidden", isDirectory: false }, { name: "b.gcode", isDirectory: false }],
 		"/gcodes/sub/": [{ name: "c.gcode", isDirectory: false }],

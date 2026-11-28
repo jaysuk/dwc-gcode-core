@@ -233,6 +233,21 @@
 		"dict-M959-added",
 		"dict-M970.3-added",
 		"om-move.accelerationTime-added",
-		"om-move.usingSCurve-added"
+		"om-move.usingSCurve-added",
+		"m25-1-feed-hold-replaces-custom-macro",
+		"g30-aborts-when-probe-not-triggered",
+		"m571-retraction-output",
+		"m571-retraction-pwm",
+		"m917-honoured-in-phase-stepping",
+		"m675-rotational-axis-conversion",
+		"dict-M25.1-added",
+		"dict-M581-K-added",
+		"dict-M953-I-added",
+		"dict-M953-C-added",
+		"om-boards[].bootloaderVersion-added",
+		"om-boards[].interface-added",
+		"om-boards[].maxHeaters-removed",
+		"om-move.axes[].state-added",
+		"om-move.extruders[].state-added"
 	]
 }

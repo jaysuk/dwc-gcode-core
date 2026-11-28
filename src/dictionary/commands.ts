@@ -541,7 +541,7 @@ export const COMMANDS: CommandDictionary = Object.freeze(
 	},
 	"G30": {
 		"code": "G30",
-		"summary": "Probe Z at the current or a specified point",
+		"summary": "Probe Z at the current or a specified point. From 3.7.1-rc.1 a probe that never triggers stops the G30 with an error (as G29 does) instead of carrying on from where the axis stalled",
 		"parameters": [
 			{
 				"letter": "S",
@@ -2968,7 +2968,7 @@ export const COMMANDS: CommandDictionary = Object.freeze(
 	},
 	"M24": {
 		"code": "M24",
-		"summary": "Start/resume a print",
+		"summary": "Start/resume a print. From 3.7.1-rc.1, while a feed hold (M25.1) is active it releases the hold instead and a paused print stays paused; it is refused while a feed-hold trigger input is still active",
 		"parameters": [
 			{
 				"letter": "P",
@@ -3007,6 +3007,30 @@ export const COMMANDS: CommandDictionary = Object.freeze(
 		"reviewed": "3.7.0-rc.1",
 		"sources": [
 			"RRF 3.7.0 GCodes2.cpp:1286 case 25 (HandleMcode)"
+		]
+	},
+	"M25.1": {
+		"code": "M25.1",
+		"since": "3.7.1-rc.1",
+		"summary": "Feed hold: decelerate all motion to a stop as soon as the jerk limits allow, keeping the queued moves; M24 carries on. Interactive G0/G1 (no E) become jogs while held. With S1 stop, discard the queued moves and abort the print and every macro instead (not an emergency stop: the drivers stay powered and the position is kept). Refused in the job file (use M226 or M0 there) and while simulating",
+		"parameters": [
+			{
+				"letter": "S",
+				"description": "1 = stop and abort everything; any other value, or no S, is a plain feed hold",
+				"kind": "unsigned",
+				"list": false,
+				"expressionAllowed": true,
+				"required": false,
+				"sources": [
+					"RRF 3.7.1-rc.1 GCodes/GCodes3.cpp:1522-1535 GCodes::DoFeedHold - if (!gb.Seen('S') || gb.GetUIValue() != 1) FeedHold(); else StopAndAbortMotion(gb)"
+				]
+			}
+		],
+		"reviewed": "3.7.1-rc.1",
+		"sources": [
+			"RRF 3.7.1-rc.1 GCodes/GCodes2.cpp:1338 case 25 (HandleMcode) - gb.GetCommandFraction() == 1 calls DoFeedHold; 25 is added to the codes that accept a fraction, so M25.1 no longer runs a user's /sys/M25.1.g",
+			"RRF 3.7.1-rc.1 GCodes/GCodes3.cpp GCodes::DoFeedHold, StopAndAbortMotion, AllowJogWhileHeld, CheckMovementNotHeld (commit e7e30e13f \"Implemented feed hold (#745, #765)\" and later fixes)",
+			"RRF 3.7.1-rc.1 GCodes/GCodeBuffer/GCodeInput.cpp - M25.1 and M24 are urgent commands, handled out of band by the input task"
 		]
 	},
 	"M26": {
@@ -7437,27 +7461,37 @@ export const COMMANDS: CommandDictionary = Object.freeze(
 		"parameters": [
 			{
 				"letter": "P",
-				"description": "GpOut port number of the output to drive while extruding, or -1 to disable it",
+				"description": "GpOut port number of the output to drive while extruding, or -1 to disable it. From 3.7.1-rc.1 a second, colon-separated port (P1:2) is the output to drive while ANY extruder retracts; a single port drives forward extrusion only",
 				"kind": "integer",
-				"list": false,
+				"list": true,
+				"listLength": [
+					1,
+					2
+				],
 				"expressionAllowed": true,
 				"required": false,
 				"range": {
 					"min": -1
 				},
 				"sources": [
-					"RRF 3.7.0 Platform/Platform.cpp:4202 Platform::GetSetAncillaryPwm - gb.TryGetLimitedIValue('P', tempPort, seen, -1, MaxGpOutPorts - 1); the upper limit is board-specific (Pins_*.h MaxGpOutPorts), so only the -1 floor is checked here"
+					"RRF 3.7.0 Platform/Platform.cpp:4202 Platform::GetSetAncillaryPwm - gb.TryGetLimitedIValue('P', tempPort, seen, -1, MaxGpOutPorts - 1); the upper limit is board-specific (Pins_*.h MaxGpOutPorts), so only the -1 floor is checked here",
+					"RRF 3.7.1-rc.1 Platform/Platform.cpp GetSetAncillaryPwm (commit d8c8e06b8 \"Added an M571 output for retraction (#1317)\") - gb.GetIntArray(newConfig.ports, numPorts, false) into a 2-element array, each entry checked -1..MaxGpOutPorts-1; ports[1] is reset to -1 first, so a single port is forward-only"
 				]
 			},
 			{
 				"letter": "S",
-				"description": "PWM value 0..1 to output while extruding (values above 1 are capped; a negative value means \"don't set the output\")",
+				"description": "PWM value 0..1 to output while extruding (values above 1 are capped; a negative value means \"don't set the output\"). From 3.7.1-rc.1 a second, colon-separated value (S0.5:1) is the PWM for the retraction port",
 				"kind": "number",
-				"list": false,
+				"list": true,
+				"listLength": [
+					1,
+					2
+				],
 				"expressionAllowed": true,
 				"required": false,
 				"sources": [
-					"RRF 3.7.0 Platform/Platform.cpp:4224-4228 Platform::GetSetAncillaryPwm - gb.Seen('S') then min(gb.GetFValue(), 1.0)"
+					"RRF 3.7.0 Platform/Platform.cpp:4224-4228 Platform::GetSetAncillaryPwm - gb.Seen('S') then min(gb.GetFValue(), 1.0)",
+					"RRF 3.7.1-rc.1 Platform/Platform.cpp GetSetAncillaryPwm (commit d8c8e06b8) - gb.GetFloatArray(newConfig.pwm, numValues, true) into a 2-element array, each value capped at 1.0"
 				]
 			}
 		],
@@ -7932,6 +7966,24 @@ export const COMMANDS: CommandDictionary = Object.freeze(
 					"RRF 3.7.0 GCodes/TriggerItem.cpp:39 TriggerItem::Check - if (condition < 0) return false; // don't check if the trigger is disabled",
 					"RRF 3.7.0 PrintMonitor/PrintMonitor.cpp:346-358 - isPrinting is set by StartedPrint and cleared only by StoppedPrint, so it stays true while paused",
 					"wiki Gcodes.md M581/M581.1: R-1 disables the trigger, R0 any time, R1 only when printing a file from SD card, R2 only when not printing"
+				]
+			},
+			{
+				"letter": "K",
+				"description": "What the trigger does: 0 emergency stop, 1 pause the print, 2 run the trigger macro (triggerN.g), 3 feed hold (motion stops, the job and macros wait; M24 resumes it, refused while the input is still active), 4 feed hold and abort (like M25.1 S1). Without K trigger 0 is an emergency stop, trigger 1 a pause and every other trigger runs its macro, so an existing config.g behaves as before",
+				"kind": "unsigned",
+				"list": false,
+				"expressionAllowed": true,
+				"required": false,
+				"range": {
+					"min": 0,
+					"max": 4
+				},
+				"since": "3.7.1-rc.1",
+				"sources": [
+					"RRF 3.7.1-rc.1 GCodes/TriggerItem.cpp:181 TriggerItem::Configure (commit 5f54bb621 \"Added the K parameter to M581\") - gb.Seen('K') then action = gb.GetLimitedUIValue('K', NumTriggerActions); TriggerItem.h enum TriggerAction { emergencyStop, pause, runMacro, feedHold, feedHoldAndAbort }",
+					"RRF 3.7.1-rc.1 GCodes/TriggerItem.cpp TriggerItem::GetAction - with no K the action follows the trigger number (0 emergency stop, 1 pause, otherwise run macro)",
+					"RRF 3.7.1-rc.1 GCodes/GCodes.cpp GCodes::CheckTriggers - emergency stop, feed hold and abort, and feed hold are done at once and need no trigger macro file"
 				]
 			}
 		],
@@ -11015,7 +11067,7 @@ export const COMMANDS: CommandDictionary = Object.freeze(
 	},
 	"M917": {
 		"code": "M917",
-		"summary": "Set/report standstill motor current as a percentage of the configured (M906) value (bare M917 reports the current percentages)",
+		"summary": "Set/report standstill motor current as a percentage of the configured (M906) value (bare M917 reports the current percentages). From 3.7.1-rc.1 it also sets the standstill current of a phase-stepped driver (capped at 70%), which used to be fixed at 0.71",
 		"parameters": [
 			{
 				"letter": "E",
@@ -11535,8 +11587,36 @@ export const COMMANDS: CommandDictionary = Object.freeze(
 	},
 	"M953": {
 		"code": "M953",
-		"summary": "Enable CAN bus master mode and set its fast (arbitration) data rate",
+		"summary": "Enable CAN bus master mode and set its fast (arbitration) data rate. On a board with more than one CAN interface (3.7.1-rc.1 and later) I picks the interface and C its mode, and a bare M953 reports every bus's timing",
 		"parameters": [
+			{
+				"letter": "I",
+				"description": "CAN interface number to configure (default: the primary interface). Only on a board with more than one CAN interface",
+				"kind": "unsigned",
+				"list": false,
+				"expressionAllowed": true,
+				"required": false,
+				"since": "3.7.1-rc.1",
+				"sources": [
+					"RRF 3.7.1-rc.1 CAN/CanInterface.cpp CanInterface::EnableCan - gb.TryGetUIValue('I', canInterfaceNumber, dummySeen); \"CAN%u not found\" / \"CAN%u is disabled\" errors (commit 7552c71c6 \"Changes for dual CAN-FD bus support\" and later)"
+				]
+			},
+			{
+				"letter": "C",
+				"description": "Bus mode: 0 = unused, 1 = RRF CAN-FD (the mode expansion boards need), 2 = classic CAN; the primary interface (CAN0) does not accept C. Only on a board with more than one CAN interface",
+				"kind": "unsigned",
+				"list": false,
+				"expressionAllowed": true,
+				"required": false,
+				"range": {
+					"min": 0,
+					"max": 2
+				},
+				"since": "3.7.1-rc.1",
+				"sources": [
+					"RRF 3.7.1-rc.1 CAN/CanInterface.cpp CanInterface::EnableCan (NUM_CAN_PORTS > 1) - gb.GetLimitedUIValue('C', 3) for bus >= 1, else \"Parameter C is not supported for CAN%u\"; enum class CanBusMode { unused = 0, rrfCanFD, classic } (CanInterface.cpp:177)"
+				]
+			},
 			{
 				"letter": "S",
 				"description": "Bit rate (kbit/sec) - expansion boards only auto-support 1000, 500 or 250",

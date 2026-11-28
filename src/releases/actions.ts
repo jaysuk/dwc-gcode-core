@@ -70,6 +70,9 @@ const SEVERITY_OVERRIDES: Readonly<Record<string, SeverityOverride>> = {
 	"m303-f-default": { upgrade: "info" },
 	"m959-expansion-enforces-timeout": { upgrade: "info" },
 	"m221-rescales-queued-moves": { upgrade: "info" },
+	// Only a driver in phase-stepping mode, and only the holding current; a G20-only distance fix. Nothing in a file to change.
+	"m917-honoured-in-phase-stepping": { upgrade: "info" },
+	"m675-rotational-axis-conversion": { upgrade: "info" },
 	// An omitted P is an error from this release on (the rule below confirms a line really omits it).
 	"m955-p-required": "breaks",
 	"m956-p-required": "breaks",

@@ -905,6 +905,73 @@ const HAND_WRITTEN_CHANGES: ReadonlyArray<ChangeEvent> = [
 		description: AUX_PORT_NUMBERING(`${code} P`),
 		sources: AUX_PORT_SOURCES,
 	})),
+	// --- 3.7.0..3.7.1-rc.1 (docs/rrf-triage/3.7.0..3.7.1-rc.1.md) ---
+	{
+		id: "m25-1-feed-hold-replaces-custom-macro",
+		version: "3.7.1-rc.1",
+		kind: "changed",
+		target: { type: "behaviour", code: "M25.1", description: "M25.1 is the feed hold; a user's /sys/M25.1.g no longer runs" },
+		description: "M25 now accepts a fraction: M25.1 is the feed hold (all motion decelerates to a stop, M24 carries on; M25.1 S1 also aborts the job and every macro). Before 3.7.1-rc.1 every M25.<n> was handed to the macro system, so a line calling M25.1 ran the user's own /sys/M25.1.g. On 3.7.1-rc.1 and later that macro is never looked for, and the line stops the machine instead. M25.1 is also refused in the file being printed (use M226 or M0 there).",
+		sources: [
+			"RRF 3.7.1-rc.1 GCodes/GCodes2.cpp:768-772 HandleMcode - 25 is added to the codes that keep a fraction for the dispatcher (the others go to TryMacroFile), :1338 case 25 - gb.GetCommandFraction() == 1 calls DoFeedHold",
+			"RRF 3.7.1-rc.1 GCodes/GCodes3.cpp:1522-1535 GCodes::DoFeedHold - \"M25.1 is not allowed in the file being printed, use M226 or M0 instead\" for gb.IsFileChannel()",
+			"RRF commit e7e30e13f \"Implemented feed hold (#745, #765)\" (2026-11-10), 3.7.1-rc.1",
+		],
+	},
+	{
+		id: "g30-aborts-when-probe-not-triggered",
+		version: "3.7.1-rc.1",
+		kind: "changed",
+		target: { type: "behaviour", code: "G30", description: "G30 stops with an error when the probe does not trigger, as G29 does" },
+		description: "When the Z probe never triggered during a G30 the firmware carried on: it computed the dive height from the position the axis had stalled at and tapped again, and a G30 P<n> left that bed-levelling point merely unset, so bed calibration silently used the points before it. From 3.7.1-rc.1 the G30 stops with the probe error (and a G30 P<n> records the point as a failure), like G29. A macro whose own G30 used to end up with an untriggered probe now aborts there.",
+		sources: [
+			"RRF commit b88a5b6e3 \"Made G30 abort when the probe does not trigger (#1302)\" (2026-10-27), 3.7.1-rc.1; message: \"G30 now stops as G29 does, instead of computing the dive height from the position the axis stalled at and tapping again\"",
+			"RRF 3.7.1-rc.1 GCodes/GCodes4.cpp, the G30 probing state - gb.SetState(GCodeState::checkError); RetractZProbe(gb) where 3.7.0 set hadProbingError and continued",
+		],
+	},
+	{
+		id: "m571-retraction-output",
+		version: "3.7.1-rc.1",
+		kind: "added",
+		target: { type: "parameter", code: "M571", letter: "P", whenElements: [2] },
+		description: "M571 P takes a second, colon-separated GpOut port (P1:2): the output driven while any extruder retracts. A single port drives forward extrusion only, as before. Older firmware reads P as one number and rejects the list.",
+		sources: [
+			"RRF commit d8c8e06b8 \"Added an M571 output for retraction (#1317)\" (2026-11-09), 3.7.1-rc.1",
+			"RRF 3.7.1-rc.1 Platform/Platform.cpp GetSetAncillaryPwm - gb.GetIntArray(newConfig.ports, numPorts, false) into a 2-element array",
+		],
+	},
+	{
+		id: "m571-retraction-pwm",
+		version: "3.7.1-rc.1",
+		kind: "added",
+		target: { type: "parameter", code: "M571", letter: "S", whenElements: [2] },
+		description: "M571 S takes a second, colon-separated PWM value (S0.5:1): the level for the retraction port given as P's second element. Older firmware reads S as one number and rejects the list.",
+		sources: [
+			"RRF commit d8c8e06b8 \"Added an M571 output for retraction (#1317)\" (2026-11-09), 3.7.1-rc.1",
+			"RRF 3.7.1-rc.1 Platform/Platform.cpp GetSetAncillaryPwm - gb.GetFloatArray(newConfig.pwm, numValues, true) into a 2-element array",
+		],
+	},
+	{
+		id: "m917-honoured-in-phase-stepping",
+		version: "3.7.1-rc.1",
+		kind: "changed",
+		target: { type: "behaviour", code: "M917", description: "the standstill current factor now applies to a phase-stepped driver" },
+		description: "A driver in phase-stepping mode held its standstill current at a fixed factor of 0.71. From 3.7.1-rc.1 the factor is the M917 percentage, limited to 70% to keep the driver MOSFETs from overheating at standstill, and the full M906 current can be used in phase-stepping mode. An M917 above 70 for such a driver now gives less holding current than the percentage says.",
+		sources: [
+			"RRF commit 303ecd622 \"When phase stepping is enabled, honour M917\" (2026-11-10), 3.7.1-rc.1; message: \"Previously the standstill current factor used during phase stepping was fixed at 0.71. Now ... controlled by M917 with a limit of 0.7\"",
+			"RRF commit c7f99b296 \"Allow the full current to be used when in phase stepping mode\" (2026-11-09, issue #1310), 3.7.1-rc.1",
+		],
+	},
+	{
+		id: "m675-rotational-axis-conversion",
+		version: "3.7.1-rc.1",
+		kind: "changed",
+		target: { type: "behaviour", code: "M675", description: "inch-mode conversion of M675's distances used the wrong axis kind" },
+		description: "M675 decided whether its distances are rotational with IsAxisLinear instead of IsAxisRotational, so with G20 (inches) the inches-to-millimetres conversion was applied to a rotational axis and skipped for a linear one. Fixed in 3.7.1-rc.1; only a line run in inch mode is affected.",
+		sources: [
+			"RRF commit 2eb57a9f4 \"Corrected inches-to-mm conversion in M675\" (2026-10-13), 3.7.1-rc.1: GCodes/GCodes6.cpp - IsAxisLinear(m675Settings.axisNumber) becomes IsAxisRotational(...)",
+		],
+	},
 ];
 
 /** A dictionary `until` is the LAST release that has the command or parameter, so its removal event belongs to the

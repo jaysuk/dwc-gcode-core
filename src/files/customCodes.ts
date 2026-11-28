@@ -31,8 +31,8 @@ const G_FRACTION_HANDLED: ReadonlySet<number> = new Set([38, 59]);
 
 /** The M-code equivalent (`GCodes2.cpp:742-753`), including the two codes that are conditional there
  *  (`558` needs scanning-probe support, `970` needs phase-stepping support - both are in every build
- *  this package's baseline describes). */
-const M_FRACTION_HANDLED: ReadonlySet<number> = new Set([36, 201, 260, 261, 505, 558, 569, 576, 581, 586, 587, 970]);
+ *  this package's baseline describes). `25` is new in 3.7.1-rc.1 (M25.1 is the feed hold); on 3.7.0 and earlier `M25.1` ran `/sys/M25.1.g`. */
+const M_FRACTION_HANDLED: ReadonlySet<number> = new Set([25, 36, 201, 260, 261, 505, 558, 569, 576, 581, 586, 587, 970]);
 
 /** `M558.5` and up are handed to `TryMacroFile` even though `M558` itself takes fractions
  *  (`GCodes2.cpp:3749` `(gb.GetCommandFraction() > 4) ? TryMacroFile(gb) : HandleM558`). */

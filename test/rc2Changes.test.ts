@@ -32,7 +32,7 @@ describe("the baseline moved to 3.7.0-rc.2 (and has since moved on to 3.7.0)", (
 
 	it("every reviewed dictionary entry was reviewed at a release the baseline has reached", () => {
 		for (const spec of Object.values(COMMANDS)) {
-			if (spec.reviewed !== undefined) expect(["3.7.0-rc.1", RC2], spec.code).toContain(spec.reviewed);
+			if (spec.reviewed !== undefined) expect(["3.7.0-rc.1", RC2, "3.7.1-rc.1"], spec.code).toContain(spec.reviewed);
 		}
 	});
 });

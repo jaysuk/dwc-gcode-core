@@ -2,6 +2,19 @@
 
 Hand-kept list of user-visible changes, in addition to the release workflow's own generated notes.
 
+## 1.40.0 - 2026-11-28
+
+RRF **3.7.1-rc.1**, read before it is tagged. `RELEASES` ends with two builds: `3.7.0+1` (what 3.7-dev builds report after the tag) and `3.7.1-rc.1` at its own "Version 3.7.1-rc.1" commit `38a161f3c` (2026-11-26). `RRF_BASELINE` stays `3.7.0` (the baseline is the newest TAG); `NEWEST_TRACKED_RELEASE` and `OBJECT_MODEL_BASELINE` are `3.7.1-rc.1`, so a board reporting it is inside the catalogue. The two commits after `38a161f3c` and anything the tag adds are still to be read - `docs/rrf-triage/3.7.0..3.7.1-rc.1.md` says what was and was not.
+
+- **Feed hold**: new `M25.1` (`S1` stops and aborts), `M24` releases a hold, `M581 K0..4` chooses a trigger's action (`3` feed hold, `4` feed hold and abort). All dictionary entries with `since: "3.7.1-rc.1"`, so a line using them is flagged moving back. **`m25-1-feed-hold-replaces-custom-macro`**: `M25` now keeps its fraction for the dispatcher, so a user's `/sys/M25.1.g` is no longer run (`reachesMacroFile("M25.1")` is false). The new `state.status` value `"held"` is not modelled here; consumers that list statuses need it.
+- **`m571-retraction-output`, `m571-retraction-pwm`**: `M571 P` and `S` take a second, colon-separated element for the retraction output. The dictionary lists both as one-or-two element lists.
+- **`g30-aborts-when-probe-not-triggered`**, **`m917-honoured-in-phase-stepping`**, **`m675-rotational-axis-conversion`**: behaviour events (the last two are `info` going up).
+- **`M953`** gains `I` (CAN interface) and `C` (bus mode) for boards with more than one CAN interface.
+- **Object model**: `move.axes[].state`, `move.extruders[].state`, `boards[].interface` and `boards[].bootloaderVersion` are new; `boards[].maxHeaters` is gone (`until: 3.7.0`). `scripts/build-om-schema.mjs` reads `@duet3d/objectmodel` 3.7.2-rc.1 for this release (`NPM_PACKAGE_FOR`) and removes `maxHeaters` by overlay, because RRF's tables win.
+- **12864 emulator**: a `files` menu item no longer cuts the command at a `menu` inside the chosen file's name (RRF `43a6b4fa8`, 3.7.1-rc.1). Behaviour change in `MenuDisplay`, two tests (mutation-checked).
+- Every id above is in `test/fixtures/event-ids.json`. `docs:diagnostics` and `docs:api` regenerated.
+- Not run on a board; the two commits after `38a161f3c` (SBC "GCode command too long", M24 during a feed hold) are not in the catalogued build.
+
 ## 1.39.1 - 2026-10-14
 
 No functional change to the library: the only code change is the `CORE_VERSION` stamp (so stamps written by 1.39.0 now read as written by an older core, as with every release). This release moves publishing to CI: pushing a `vX.Y.Z` tag now tests the package, publishes it to npm with trusted publishing (no stored token; the package carries a provenance statement linking it to this repository's workflow run) and creates the GitHub Release.

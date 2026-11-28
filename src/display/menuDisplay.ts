@@ -812,9 +812,11 @@ export class MenuDisplay {
 		const action = def.action ?? "";
 		const at = action.indexOf("#0");
 		let cmd = at !== -1 ? `${action.slice(0, at)}"${item.dir}${entry.name}"${action.slice(at + 2)}` : action;
-		// RRF, literally: a command containing "menu" is cut there and the L parameter appended.
-		const menuAt = cmd.indexOf("menu");
-		if (menuAt !== -1) cmd = cmd.slice(0, menuAt) + def.file;
+		// RRF, literally: a command containing "menu" is cut there and the L parameter appended. From 3.7.1-rc.1 the search runs on the
+		// UNSUBSTITUTED action, so a file or directory name containing "menu" no longer matches (FilesMenuItem::Select, RRF commit 43a6b4fa8 "Bug fixes", 2026-11-13);
+		// a "menu" that sits after the #0 moves by however much the substitution grew the command.
+		const menuAt = action.indexOf("menu");
+		if (menuAt !== -1) cmd = cmd.slice(0, at !== -1 && menuAt > at ? menuAt + (cmd.length - action.length) : menuAt) + def.file;
 		return cmd;
 	}
 

@@ -73,8 +73,10 @@ describe("version strings", () => {
 		expect(changesBetween("3.6.3", "3.7.0(CAN0)").map((e) => e.id)).toEqual(plain);
 		expect(changesBetween("3.6.3(no 3rd order motion)", "3.7.0").map((e) => e.id)).toEqual(plain);
 		expect(changesBetween("3.7.0-rc.1", "3.7.0-rc.1+2").map((e) => e.id)).toEqual(changesBetween("3.7.0-rc.1", "3.7.0-rc.1+2(CAN0)").map((e) => e.id));
-		expect(changesBetween("3.6.3", "3.7.1").map((e) => e.id)).toEqual(plain);
-		expect(changesBetween("3.7.1", "3.6.3").map((e) => e.id).sort()).toEqual([...plain].sort());
+		// A version newer than the newest tracked one (3.8.0) sees everything up to the newest tracked release, provisional builds included.
+		const everything = changesBetween("3.6.3", NEWEST_TRACKED_RELEASE).map((e) => e.id);
+		expect(changesBetween("3.6.3", "3.8.0").map((e) => e.id)).toEqual(everything);
+		expect(changesBetween("3.8.0", "3.6.3").map((e) => e.id).sort()).toEqual([...everything].sort());
 	});
 
 	it("scanImpact takes the same forms", () => {
