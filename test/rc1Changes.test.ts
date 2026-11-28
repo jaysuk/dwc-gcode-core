@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { COMMANDS } from "../src/dictionary/commands.js";
+import { diagnoseDocument } from "../src/diagnostics/diagnose.js";
 import { parseDocument } from "../src/document.js";
 import { reachesMacroFile } from "../src/files/customCodes.js";
 import { objectModelPath } from "../src/objectmodel/schema.js";
@@ -83,5 +84,15 @@ describe("object model: 3.7.1-rc.1", () => {
 		}
 		expect(objectModelPath("boards[].maxHeaters", STABLE).known).toBe(true);
 		expect(objectModelPath("boards[].maxHeaters", RC1).known).toBe(false);
+	});
+});
+
+describe("M912 P", () => {
+	// The handler never reads P ("Currently we ignore the P parameter (i.e. temperature measurement channel)"), but `M912 P0 S-2.5` is the way
+	// the wiki writes it, so the linter must not call it unknown.
+	it("is a known parameter, so the usual spelling is not flagged", () => {
+		const diags = diagnoseDocument(parseDocument("M912 P0 S-2.5\n"), "config.g", { firmwareVersion: STABLE }).filter((d) => d.rule === "dictionary/unknown-parameter");
+		expect(diags).toHaveLength(0);
+		expect(diagnoseDocument(parseDocument("M912 Q1\n"), "config.g", { firmwareVersion: STABLE }).filter((d) => d.rule === "dictionary/unknown-parameter")).toHaveLength(1);
 	});
 });

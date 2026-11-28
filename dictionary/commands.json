@@ -10913,6 +10913,17 @@
 		"summary": "Set/report the MCU temperature sensor's own calibration adjustment (bare M912 reports the current adjustment)",
 		"parameters": [
 			{
+				"letter": "P",
+				"description": "Temperature measurement channel (0 = MCU). Accepted and ignored: the handler never reads it, but the wiki's `M912 P0 S-2.5` form is the usual spelling, so it is not an error",
+				"kind": "unsigned",
+				"list": false,
+				"expressionAllowed": true,
+				"required": false,
+				"sources": [
+					"RRF 3.7.1-rc.1 GCodes2.cpp:4683 case 912 (HandleMcode) - comment \"Currently we ignore the P parameter (i.e. temperature measurement channel)\"; no gb.Seen('P') in the case, also at 3.7.0"
+				]
+			},
+			{
 				"letter": "S",
 				"description": "Temperature adjustment to apply (deg C)",
 				"kind": "number",
