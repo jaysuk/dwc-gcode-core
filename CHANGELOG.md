@@ -2,7 +2,7 @@
 
 Hand-kept list of user-visible changes, in addition to the release workflow's own generated notes.
 
-## 1.40.0 - 2026-11-28
+## 1.40.0 - 2026-11-30
 
 RRF **3.7.1-rc.1**, read before it is tagged. `RELEASES` ends with two builds: `3.7.0+1` (what 3.7-dev builds report after the tag) and `3.7.1-rc.1` at the tag's commit `d9ae9425e` (2026-11-30; first read at its own "Version 3.7.1-rc.1" commit `38a161f3c`, 2026-11-26). `RRF_BASELINE` stays `3.7.0` (the baseline is the newest TAG); `NEWEST_TRACKED_RELEASE` and `OBJECT_MODEL_BASELINE` are `3.7.1-rc.1`, so a board reporting it is inside the catalogue. The nine commits between `38a161f3c` and the tag are read as a diff and need nothing catalogued (`docs/rrf-triage/3.7.0..3.7.1-rc.1.md` lists them); the entry stays a `build` until the baseline moves to it.
 
