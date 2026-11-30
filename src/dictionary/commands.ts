@@ -3028,7 +3028,7 @@ export const COMMANDS: CommandDictionary = Object.freeze(
 		],
 		"reviewed": "3.7.1-rc.1",
 		"sources": [
-			"RRF 3.7.1-rc.1 GCodes/GCodes2.cpp:1338 case 25 (HandleMcode) - gb.GetCommandFraction() == 1 calls DoFeedHold; 25 is added to the codes that accept a fraction, so M25.1 no longer runs a user's /sys/M25.1.g",
+			"RRF 3.7.1-rc.1 GCodes/GCodes2.cpp:1335 case 25 (HandleMcode) - gb.GetCommandFraction() == 1 calls DoFeedHold; 25 is added to the codes that accept a fraction, so M25.1 no longer runs a user's /sys/M25.1.g",
 			"RRF 3.7.1-rc.1 GCodes/GCodes3.cpp GCodes::DoFeedHold, StopAndAbortMotion, AllowJogWhileHeld, CheckMovementNotHeld (commit e7e30e13f \"Implemented feed hold (#745, #765)\" and later fixes)",
 			"RRF 3.7.1-rc.1 GCodes/GCodeBuffer/GCodeInput.cpp - M25.1 and M24 are urgent commands, handled out of band by the input task"
 		]
@@ -10920,7 +10920,7 @@ export const COMMANDS: CommandDictionary = Object.freeze(
 				"expressionAllowed": true,
 				"required": false,
 				"sources": [
-					"RRF 3.7.1-rc.1 GCodes2.cpp:4683 case 912 (HandleMcode) - comment \"Currently we ignore the P parameter (i.e. temperature measurement channel)\"; no gb.Seen('P') in the case, also at 3.7.0"
+					"RRF 3.7.1-rc.1 GCodes2.cpp:4680-4681 case 912 (HandleMcode) - comment \"Currently we ignore the P parameter (i.e. temperature measurement channel)\"; no gb.Seen('P') in the case, also at 3.7.0"
 				]
 			},
 			{

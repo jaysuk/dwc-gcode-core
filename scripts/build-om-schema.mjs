@@ -89,12 +89,12 @@ const DERIVE_FROM_TS_SOURCE = { "3.6.3": "v3.6.3" };
 // fields are unioned into documentation.json's list (and give every path's array depth). `3.7.0-beta.1`
 // to `beta.3` have no tag, so for those two paths present at both 3.6.3 and rc.1 but missing from a beta's
 // documentation.json are read as continuously present by `buildLifetimes`, same as before.
-const UNION_TS_SOURCE = { "3.7.0-rc.1": "v3.7.0-rc.1", "3.7.0-rc.2": "v3.7.0-rc.2", "3.7.0": "v3.7.0", "3.7.1-rc.1": "v3.7.2-rc.1" };
+const UNION_TS_SOURCE = { "3.7.0-rc.1": "v3.7.0-rc.1", "3.7.0-rc.2": "v3.7.0-rc.2", "3.7.0": "v3.7.0", "3.7.1-rc.1": "v3.7.2-rc.2" };
 
 // The npm package (and Duet3D/ObjectModel tag, above) to read for a version when its own name does not exist: RRF 3.7.1-rc.1 is
-// served by @duet3d/objectmodel 3.7.2-rc.1 (DuetWebControl v3.7-dev at its "Version 3.7.1-rc.1" commit pins exactly that), because the
+// served by @duet3d/objectmodel 3.7.2-rc.2 (DuetWebControl tag v3.7.1-rc.1 pins exactly that; its "Version 3.7.1-rc.1" commit had 3.7.2-rc.1, whose only difference is the default input state), because the
 // 3.7.1 line of the package is the one DWC 3.7.0 shipped with. RRF's own tables still decide (RRF_SOURCE_OVERLAYS).
-const NPM_PACKAGE_FOR = { "3.7.1-rc.1": "3.7.2-rc.1" };
+const NPM_PACKAGE_FOR = { "3.7.1-rc.1": "3.7.2-rc.2" };
 
 // Where RRF's own `OBJECT_MODEL_TABLE`s and the `@duet3d/objectmodel` package (documentation.json AND the
 // Duet3D/ObjectModel TypeScript tag) disagree about ONE release, RRF's tables decide (CLAUDE.md rule 12).
@@ -171,8 +171,8 @@ const RRF_SOURCE_OVERLAYS = {
 		],
 		remove: [],
 	},
-	// 3.7.1-rc.1 (read at its own "Version 3.7.1-rc.1" commit 38a161f3c): the board-0 table loses `maxHeaters` (RRF commit f8c8a1d69 "Fixed issue #1297", Platform/Platform.cpp
-	// Platform::objectModelTable - the entry and one slot of the section-0 descriptor go; `git grep '"maxHeaters"' 38a161f3c -- src` finds nothing). The mirror (3.7.2-rc.1) still lists it.
+	// 3.7.1-rc.1 (read at the tag, commit d9ae9425e): the board-0 table loses `maxHeaters` (RRF commit f8c8a1d69 "Fixed issue #1297", Platform/Platform.cpp
+	// Platform::objectModelTable - the entry and one slot of the section-0 descriptor go; `git grep '"maxHeaters"' 3.7.1-rc.1 -- src` finds nothing). The mirror (3.7.2-rc.2) still lists it.
 	"3.7.1-rc.1": {
 		add: [],
 		remove: [

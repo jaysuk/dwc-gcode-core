@@ -66,11 +66,12 @@ export const RELEASES: ReadonlyArray<RrfRelease> = [
 	// the tag is 33 commits later (kinematics names, M593 fixes, driver-ID expressions, SBC locking), all read - docs/rrf-triage/3.7.0-rc.2..3.7.0.md.
 	{ version: "3.7.0", kind: "tag", date: "2026-10-08", commit: "d5749c55a" },
 	// 3.7-dev after the tag. `3.7.0+1` is what a 3.7-dev build reports between 3.7.0 and the 3.7.1 bump (Version.h reads it from 587772ac0).
-	// 3.7.1-rc.1 is tracked as a provisional build at its own "Version 3.7.1-rc.1" commit, read on 2026-11-28 before the tag exists; the two
-	// commits after it (`187840328` SBC "GCode command too long", `2092f4148` M24 during a feed hold) are not in this entry's commit - re-read
-	// them when the tag lands (docs/rrf-triage/3.7.0..3.7.1-rc.1.md).
+	// 3.7.1-rc.1 was first read on 2026-11-28 at its own "Version 3.7.1-rc.1" commit `38a161f3c`, before the tag existed. The tag landed on 2026-11-30
+	// at `d9ae9425e`, nine commits later (SBC fixes, M24 during a feed hold, a new board type, object-model flags); all read, nothing new to catalogue
+	// (docs/rrf-triage/3.7.0..3.7.1-rc.1.md). It stays a `build` entry only because `RRF_BASELINE` has not moved to it yet: the baseline-is-the-newest-TAG
+	// test would fail the day it becomes `kind: "tag"`, so the two change together.
 	{ version: "3.7.0+1", kind: "build", after: "3.7.0", date: "2026-10-13", commit: "587772ac0" },
-	{ version: "3.7.1-rc.1", kind: "build", after: "3.7.0", date: "2026-11-26", commit: "38a161f3c" },
+	{ version: "3.7.1-rc.1", kind: "build", after: "3.7.0", date: "2026-11-30", commit: "d9ae9425e" },
 ];
 
 /** The oldest tracked release: anything older is "before the window". */

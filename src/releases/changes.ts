@@ -913,7 +913,7 @@ const HAND_WRITTEN_CHANGES: ReadonlyArray<ChangeEvent> = [
 		target: { type: "behaviour", code: "M25.1", description: "M25.1 is the feed hold; a user's /sys/M25.1.g no longer runs" },
 		description: "M25 now accepts a fraction: M25.1 is the feed hold (all motion decelerates to a stop, M24 carries on; M25.1 S1 also aborts the job and every macro). Before 3.7.1-rc.1 every M25.<n> was handed to the macro system, so a line calling M25.1 ran the user's own /sys/M25.1.g. On 3.7.1-rc.1 and later that macro is never looked for, and the line stops the machine instead. M25.1 is also refused in the file being printed (use M226 or M0 there).",
 		sources: [
-			"RRF 3.7.1-rc.1 GCodes/GCodes2.cpp:768-772 HandleMcode - 25 is added to the codes that keep a fraction for the dispatcher (the others go to TryMacroFile), :1338 case 25 - gb.GetCommandFraction() == 1 calls DoFeedHold",
+			"RRF 3.7.1-rc.1 GCodes/GCodes2.cpp:770-779 HandleMcode - 25 is added to the codes that keep a fraction for the dispatcher (the others go to TryMacroFile), :1335 case 25 - gb.GetCommandFraction() == 1 calls DoFeedHold",
 			"RRF 3.7.1-rc.1 GCodes/GCodes3.cpp:1522-1535 GCodes::DoFeedHold - \"M25.1 is not allowed in the file being printed, use M226 or M0 instead\" for gb.IsFileChannel()",
 			"RRF commit e7e30e13f \"Implemented feed hold (#745, #765)\" (2026-11-10), 3.7.1-rc.1",
 		],
