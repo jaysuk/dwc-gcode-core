@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { COMMANDS } from "../src/dictionary/commands.js";
 import { diagnoseDocument } from "../src/diagnostics/diagnose.js";
 import { parseDocument } from "../src/document.js";
+import { loadProject } from "../src/project.js";
 import { reachesMacroFile } from "../src/files/customCodes.js";
 import { objectModelPath } from "../src/objectmodel/schema.js";
 import { changesBetween } from "../src/releases/changes.js";
@@ -44,10 +45,18 @@ describe("feed hold: M25.1, M24 and M581 K", () => {
 		expect(severityOf({ ...changesBetween(STABLE, RC1).find((e) => e.id === "m25-1-feed-hold-replaces-custom-macro")!, direction: "upgrade" })).toBe("differs");
 	});
 
-	it("a /sys/M25.1.g is no longer reached: M25 is now one of the codes whose fraction the dispatcher keeps", () => {
-		expect(reachesMacroFile("M25.1")).toBe(false);
-		expect(reachesMacroFile("M25.2")).toBe(false);
-		expect(reachesMacroFile("M26.1")).toBe(true); // an M-code that takes no fraction still goes to TryMacroFile
+	it("a /sys/M25.1.g is no longer reached from 3.7.1-rc.1, and still is on 3.7.0: M25 keeps its fraction for the dispatcher only from there", () => {
+		expect(reachesMacroFile("M25.1")).toBe(false); // no version = the newest tracked release
+		expect(reachesMacroFile("M25.2", RC1)).toBe(false);
+		expect(reachesMacroFile("M25.1", STABLE)).toBe(true);
+		expect(reachesMacroFile("M25.1", "3.6.3")).toBe(true);
+		expect(reachesMacroFile("M26.1", RC1)).toBe(true); // an M-code that takes no fraction still goes to TryMacroFile
+	});
+
+	it("the project call graph follows the target firmware: M25.1 calls /sys/M25.1.g on 3.7.0 only", () => {
+		const files = [{ path: "0:/sys/config.g", text: "M25.1\n" }, { path: "0:/sys/M25.1.g", text: "; x\n" }];
+		expect(loadProject(files, { firmwareVersion: STABLE }).calls.map((c) => c.to)).toEqual(["sys/m25.1.g"]);
+		expect(loadProject(files, { firmwareVersion: RC1 }).calls).toEqual([]);
 	});
 
 	it("M581 takes K from 3.7.1-rc.1 (0-4), and moving back flags a line that gives it", () => {

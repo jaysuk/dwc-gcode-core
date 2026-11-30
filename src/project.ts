@@ -186,7 +186,7 @@ interface RawCall {
  * `tfree.g` - `resolveCalls` below checks both and keeps whichever actually resolves, recording the
  * first-tried path if neither does, exactly matching RRF's own fallback order).
  */
-function rawCallsFor(cmd: LexedCommand): Array<RawCall> {
+function rawCallsFor(cmd: LexedCommand, firmwareVersion?: string): Array<RawCall> {
 	const calls: Array<RawCall> = [];
 
 	// `T0`'s own LexedCommand.code is the literal string "T0" (task 10's dictionary needed the same
@@ -298,7 +298,7 @@ function rawCallsFor(cmd: LexedCommand): Array<RawCall> {
 		}
 		default:
 			// A G/M code RRF doesn't implement itself runs /sys/<code>.g if the user provided one.
-			if (reachesMacroFile(cmd.code)) {
+			if (reachesMacroFile(cmd.code, firmwareVersion)) {
 				const file = macroFileForCode(cmd.code);
 				if (file !== null) calls.push({ to: file, dynamic: false, via: "custom-code", chain: "custom", optional: true });
 			}
@@ -728,7 +728,7 @@ export function loadProject(files: ReadonlyArray<ProjectFile>, options?: Project
 		const original = byPath.get(canon)!.path;
 		for (const line of doc.lines) {
 			for (const cmd of line.commands) {
-				const raw = rawCallsFor(cmd);
+				const raw = rawCallsFor(cmd, options?.firmwareVersion);
 				if (raw.length === 0) continue;
 
 				// Group by `chain`, preserving first-seen order - each chain is either one call or a

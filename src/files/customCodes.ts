@@ -18,6 +18,7 @@
 
 import { commandSpec } from "../dictionary/commands.js";
 import type { CommandSpec } from "../dictionary/schema.js";
+import { compareFirmwareVersions } from "../versionCompare.js";
 
 /** `TryMacroFile` refuses a code outside `0..9999` (`GCodes2.cpp:4813`). */
 const MAX_CODE = 9999;
@@ -31,8 +32,12 @@ const G_FRACTION_HANDLED: ReadonlySet<number> = new Set([38, 59]);
 
 /** The M-code equivalent (`GCodes2.cpp:742-753`), including the two codes that are conditional there
  *  (`558` needs scanning-probe support, `970` needs phase-stepping support - both are in every build
- *  this package's baseline describes). `25` is new in 3.7.1-rc.1 (M25.1 is the feed hold); on 3.7.0 and earlier `M25.1` ran `/sys/M25.1.g`. */
-const M_FRACTION_HANDLED: ReadonlySet<number> = new Set([25, 36, 201, 260, 261, 505, 558, 569, 576, 581, 586, 587, 970]);
+ *  this package's baseline describes). */
+const M_FRACTION_HANDLED: ReadonlySet<number> = new Set([36, 201, 260, 261, 505, 558, 569, 576, 581, 586, 587, 970]);
+
+/** M-codes that only keep their fraction for the dispatcher from a given release: before it every `M<n>.<f>` was offered to `TryMacroFile`.
+ *  `25`: M25.1 is the feed hold from 3.7.1-rc.1 (GCodes2.cpp case 25); on 3.7.0 and earlier `M25.1` ran `/sys/M25.1.g`. */
+const M_FRACTION_HANDLED_SINCE: Readonly<Record<number, string>> = { 25: "3.7.1-rc.1" };
 
 /** `M558.5` and up are handed to `TryMacroFile` even though `M558` itself takes fractions
  *  (`GCodes2.cpp:3749` `(gb.GetCommandFraction() > 4) ? TryMacroFile(gb) : HandleM558`). */
@@ -111,8 +116,10 @@ export function macroFileForCode(code: string): string | null {
  *  - a code without one goes there only when RRF's switch has no case for it - which this package
  *    reads from its own command dictionary (complete: `dictionary/coverage.json`): a code the
  *    dictionary doesn't know, or one it marks `unimplemented`.
+ * `firmwareVersion` is the release the answer is for (a code RRF only started to handle at some release - `M25.1` - reaches a macro file before it);
+ * omitted, it is the newest tracked release.
  */
-export function reachesMacroFile(code: string): boolean {
+export function reachesMacroFile(code: string, firmwareVersion?: string): boolean {
 	const match = CODE_RE.exec(code);
 	if (match === null) return false;
 	const letter = match[1].toUpperCase();
@@ -121,7 +128,9 @@ export function reachesMacroFile(code: string): boolean {
 	if (fraction > 0) {
 		if (letter === "G") return !G_FRACTION_HANDLED.has(number);
 		if (number === 558) return fraction >= M558_FIRST_MACRO_FRACTION;
-		return !M_FRACTION_HANDLED.has(number);
+		const since = M_FRACTION_HANDLED_SINCE[number];
+		if (since !== undefined && firmwareVersion !== undefined && compareFirmwareVersions(firmwareVersion, since) < 0) return true;
+		return !M_FRACTION_HANDLED.has(number) && since === undefined;
 	}
 	const spec = commandSpec(`${letter}${number}`);
 	return spec === null || spec.unimplemented === true;

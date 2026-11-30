@@ -19,6 +19,7 @@
  */
 import { type MenuError, type MenuLine } from "../files/menu.js";
 import { LCD_COLS, LCD_ROWS, Lcd12864 } from "./lcd.js";
+import { compareFirmwareVersions } from "../versionCompare.js";
 import {
 	MENU_MAX_FILENAME_LENGTH, MENU_MAX_NESTING, type MenuAlignment, type MenuVisibility, type ResolvedMenuItem, buttonCommand,
 	resolveMenu,
@@ -34,6 +35,11 @@ export type MenuValue =
 	| { type: "null" };
 
 export interface MenuHost {
+	/**
+	 * The firmware version the display should behave like (`boards[0].firmwareVersion`). Only a few menu behaviours differ between releases
+	 * (a `files` item's `menu` cut, 3.7.1-rc.1); omitted, the newest tracked release is emulated.
+	 */
+	firmwareVersion?: string;
 	/** Text of `0:/menu/<name>`, or `undefined` if it doesn't exist. */
 	readMenuFile(name: string): string | undefined;
 	/** Raw bytes of an `image` item's file in `0:/menu/`: columns, rows, then row-padded bitmap data. */
@@ -815,8 +821,10 @@ export class MenuDisplay {
 		// RRF, literally: a command containing "menu" is cut there and the L parameter appended. From 3.7.1-rc.1 the search runs on the
 		// UNSUBSTITUTED action, so a file or directory name containing "menu" no longer matches (FilesMenuItem::Select, RRF commit 43a6b4fa8 "Bug fixes", 2026-11-13);
 		// a "menu" that sits after the #0 moves by however much the substitution grew the command.
-		const menuAt = action.indexOf("menu");
-		if (menuAt !== -1) cmd = cmd.slice(0, at !== -1 && menuAt > at ? menuAt + (cmd.length - action.length) : menuAt) + def.file;
+		// 3.7.0 and earlier searched the SUBSTITUTED command, so a file name containing "menu" was cut there.
+		const searchesTemplate = this.host.firmwareVersion === undefined || compareFirmwareVersions(this.host.firmwareVersion, "3.7.1-rc.1") >= 0;
+		const menuAt = searchesTemplate ? action.indexOf("menu") : cmd.indexOf("menu");
+		if (menuAt !== -1) cmd = cmd.slice(0, searchesTemplate && at !== -1 && menuAt > at ? menuAt + (cmd.length - action.length) : menuAt) + def.file;
 		return cmd;
 	}
 

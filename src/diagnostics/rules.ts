@@ -578,7 +578,7 @@ function checkDictionaryForCommand(path: string, line: DocumentLine, cmd: LexedC
 
 	if (spec === null) {
 		if (hasUserMacro(cmd.code, options, project)) return out; // a user-defined G/M code - its own macro gives it its meaning
-		const macroFile = reachesMacroFile(cmd.code) ? macroFileForCode(cmd.code) : null;
+		const macroFile = reachesMacroFile(cmd.code, options.firmwareVersion) ? macroFileForCode(cmd.code) : null;
 		const message = macroFile !== null
 			? `${cmd.code} isn't a known command - RRF would try to run /sys/${macroFile} for it`
 			: `${cmd.code} isn't a known command, and RRF doesn't look for a macro for it`;

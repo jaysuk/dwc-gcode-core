@@ -316,6 +316,17 @@ describe("MenuDisplay: files", () => {
 		expect(sent).toEqual(["M32 \"/gcodes/menu_stand.gcode\""]);
 	});
 
+	it("on 3.7.0 and earlier the cut still searches the substituted command, so the file name IS cut (host.firmwareVersion)", () => {
+		const names = { "/gcodes/": [{ name: "menu_stand.gcode", isDirectory: false }] } as Record<string, Array<{ name: string; isDirectory: boolean }>>;
+		for (const [version, cut] of [["3.7.0", true], ["3.6.3", true], ["3.7.1-rc.1", false], [undefined, false]] as const) {
+			const { d, sent } = open({ main: 'files R0 N3 I"/gcodes" A"M32 #0"' }, { listDirectory: (p) => names[p], firmwareVersion: version });
+			d.refresh();
+			d.encoder(1);
+			d.encoder(0);
+			expect(sent.join("|").includes("menu_stand"), String(version)).toBe(!cut);
+		}
+	});
+
 	it("a menu action after the #0 is still cut there and the L file appended, whatever the file is called", () => {
 		const names = { "/gcodes/": [{ name: "menu_stand.gcode", isDirectory: false }] } as Record<string, Array<{ name: string; isDirectory: boolean }>>;
 		const { d, sent } = open({ main: "files R0 N3 I\"/gcodes\" A\"M98 #0 menu\" L\"sub\"", sub: "text T\"s\"" }, { listDirectory: (p) => names[p] });
