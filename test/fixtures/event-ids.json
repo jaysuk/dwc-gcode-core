@@ -248,6 +248,8 @@
 		"om-boards[].interface-added",
 		"om-boards[].maxHeaters-removed",
 		"om-move.axes[].state-added",
-		"om-move.extruders[].state-added"
+		"om-move.extruders[].state-added",
+		"expr-object-array-to-variable",
+		"om-motion-systems-user-position-value"
 	]
 }

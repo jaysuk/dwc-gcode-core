@@ -68,10 +68,11 @@ export const RELEASES: ReadonlyArray<RrfRelease> = [
 	// 3.7-dev after the tag. `3.7.0+1` is what a 3.7-dev build reports between 3.7.0 and the 3.7.1 bump (Version.h reads it from 587772ac0).
 	// 3.7.1-rc.1 was first read on 2026-11-28 at its own "Version 3.7.1-rc.1" commit `38a161f3c`, before the tag existed. The tag landed on 2026-11-30
 	// at `d9ae9425e`, nine commits later (SBC fixes, M24 during a feed hold, a new board type, object-model flags); all read, nothing new to catalogue
-	// (docs/rrf-triage/3.7.0..3.7.1-rc.1.md). It stays a `build` entry only because `RRF_BASELINE` has not moved to it yet: the baseline-is-the-newest-TAG
-	// test would fail the day it becomes `kind: "tag"`, so the two change together.
+	// (docs/rrf-triage/3.7.0..3.7.1-rc.1.md).
+	// 3.7.1 was tagged 2026-12-07 at `197a39311`; `git diff 3.7.1-rc.1 3.7.1 -- src` (9 files) read whole, docs/rrf-triage/per-release/3.7.1-rc.1..3.7.1.md.
 	{ version: "3.7.0+1", kind: "build", after: "3.7.0", date: "2026-10-13", commit: "587772ac0" },
-	{ version: "3.7.1-rc.1", kind: "build", after: "3.7.0", date: "2026-11-30", commit: "d9ae9425e" },
+	{ version: "3.7.1-rc.1", kind: "tag", date: "2026-11-30", commit: "d9ae9425e" },
+	{ version: "3.7.1", kind: "tag", date: "2026-12-07", commit: "197a39311" },
 ];
 
 /** The oldest tracked release: anything older is "before the window". */

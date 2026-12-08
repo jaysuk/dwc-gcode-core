@@ -2,6 +2,16 @@
 
 Hand-kept list of user-visible changes, in addition to the release workflow's own generated notes.
 
+## 1.41.0 - 2026-12-08
+
+RRF **3.7.1** (tag `197a39311`, 2026-12-07). `RRF_BASELINE` and `rrf.baseline` move from `3.7.0` to `3.7.1`; `3.7.1-rc.1` becomes a `tag` entry. The `git diff 3.7.1-rc.1 3.7.1 -- src` is read whole (`docs/rrf-triage/per-release/3.7.1-rc.1..3.7.1.md`). 3.7.1 adds no G-code command or parameter.
+
+- **`expr-object-array-to-variable`** (breaks): `var`/`global`/`set` whose value is an object-model array of objects or arrays (`var a = move.axes`) is now an error. New syntax feature `object-array-to-variable`; the object-model schema decides which paths qualify.
+- **`om-motion-systems-user-position-value`**: `move.motionSystems[].userPosition` reports the user position in the current workplace, not the coordinates of the move being built. An object-model path event now also matches a read of one element (`...userPosition[0]`).
+- **Object model**: `plugins[].sbcMaskedUnits` is new. The schema reads `@duet3d/objectmodel` 3.7.3 (what DWC's `v3.7.1` pins); its fields carry `@live`-style decorators, which the generator now parses (without that, twelve real paths looked removed).
+- About 1,200 citations moved from 3.7.0 to 3.7.1 (checked: identical firmware text at the old and new lines); 127 whose lines changed stay cited at 3.7.0.
+- Not run on a board.
+
 ## 1.40.0 - 2026-11-30
 
 RRF **3.7.1-rc.1**, read before it is tagged. `RELEASES` ends with two builds: `3.7.0+1` (what 3.7-dev builds report after the tag) and `3.7.1-rc.1` at the tag's commit `d9ae9425e` (2026-11-30; first read at its own "Version 3.7.1-rc.1" commit `38a161f3c`, 2026-11-26). `RRF_BASELINE` stays `3.7.0` (the baseline is the newest TAG); `NEWEST_TRACKED_RELEASE` and `OBJECT_MODEL_BASELINE` are `3.7.1-rc.1`, so a board reporting it is inside the catalogue. The nine commits between `38a161f3c` and the tag are read as a diff and need nothing catalogued (`docs/rrf-triage/3.7.0..3.7.1-rc.1.md` lists them); the entry stays a `build` until the baseline moves to it.

@@ -9,8 +9,11 @@
  *    (`"upgrade"`: only when the file is moving to the version that requires it). A `whenValue` parameter target
  *    matches only a parameter whose literal value is one of the listed ones (`M558 P3`); `whenCompanion` only on a command
  *    whose other letter has a listed literal value (`M669 K9`'s `D`); `whenElements` only on a literal list of that length.
- *  - `target.type === "objectModelPath"`: exact, from `expressionsOfLine`'s already-extracted paths.
- *  - `target.type === "syntax"`: only the three features this module can actually recognise in an AST
+ *  - `target.type === "objectModelPath"`: from `expressionsOfLine`'s already-extracted paths; reading an element of an
+ *    array path (`...userPosition[0]`) is a read of that path.
+ *  - `"object-array-to-variable"`: a `var`/`global`/`set` whose whole value is an object-model array with objects or arrays
+ *    for items (the schema decides which those are).
+ *  - `target.type === "syntax"`: otherwise only the features this module can actually recognise in an AST
  *    (`"array-literal"` - an `ExprNode` of type `"array"`; `"array-concat"` - a `^` binary operator unless
  *    one side provably can't be an array (`provablyNotArray`: a string/number literal, an arithmetic result, a `^` that is
  *    itself text...), since only array ^ array changed; when both sides might be arrays it still depends on runtime
@@ -23,6 +26,7 @@
 import type { DocumentLine, GcodeDocument } from "../document.js";
 import { expressionsOfLine } from "../document.js";
 import type { ExprNode } from "../expr/parse.js";
+import { OBJECT_MODEL_PATHS } from "../objectmodel/schema.js";
 import { compareFirmwareVersions } from "../versionCompare.js";
 import { changesBetween, type DirectedChangeEvent } from "./changes.js";
 import { targetKey, type ChangeEvent } from "./schema.js";
@@ -48,7 +52,7 @@ function message(event: ChangeEvent, direction: "upgrade" | "downgrade"): string
 }
 
 /** The `syntax` features this module can actually recognise in an expression's own AST. */
-const RECOGNISABLE_SYNTAX_FEATURES: ReadonlySet<string> = new Set(["array-literal", "array-concat", "exists-argument-forms"]);
+const RECOGNISABLE_SYNTAX_FEATURES: ReadonlySet<string> = new Set(["array-literal", "array-concat", "exists-argument-forms", "object-array-to-variable"]);
 
 /**
  * Whether `impactOf` can EVER report `event` against a document: a command, parameter or object-model path
@@ -76,7 +80,7 @@ export function undetectableReason(event: ChangeEvent): string | null {
 /**
  * True when `node` can never evaluate to an array, so a `^` with it on either side concatenates text in every release.
  * RRF concatenates arrays only when BOTH operands are arrays, and otherwise converts both to text
- * (RRF 3.7.0 GCodes/GCodeBuffer/ExpressionParser.cpp:707-799 Concat; :695-697 case '^'). A string or number literal,
+ * (RRF 3.7.1 GCodes/GCodeBuffer/ExpressionParser.cpp:737-829 Concat; :725-727 case '^'). A string or number literal,
  * a named constant, an arithmetic/comparison/logical result, `#x`/`-x`/`!x`, and a `^` that is itself provably text are
  * never arrays; a variable, object-model path, function call or array literal might be, and keeps the finding.
  */
@@ -89,6 +93,34 @@ function provablyNotArray(node: ExprNode): boolean {
 		case "ternary": return provablyNotArray(node.then) && provablyNotArray(node.else);
 		default: return false;
 	}
+}
+
+/** Array depth by schema path, and the arrays whose items are objects (the schema lists members under `<path>[]`). */
+let arrayShapes: { depth: Map<string, number>; ofObjects: Set<string> } | null = null;
+
+function shapes(): NonNullable<typeof arrayShapes> {
+	if (arrayShapes === null) {
+		arrayShapes = { depth: new Map(), ofObjects: new Set() };
+		for (const entry of OBJECT_MODEL_PATHS) {
+			if (entry.array !== undefined) arrayShapes.depth.set(entry.path, entry.array);
+			const member = entry.path.lastIndexOf("[].");
+			if (member !== -1) arrayShapes.ofObjects.add(entry.path.slice(0, member));
+		}
+	}
+	return arrayShapes;
+}
+
+/** Whether `node`, as the whole value of an assignment, is an object-model array RRF 3.7.1 refuses to copy into a variable. */
+function isObjectArrayValue(node: ExprNode): boolean {
+	if (node.type !== "path") return false;
+	let path = "";
+	for (const segment of node.segments) path += typeof segment === "string" ? `${path === "" ? "" : "."}${segment}` : "[]";
+	const base = path.replace(/(\[\])+$/, "");
+	const indexed = (path.length - base.length) / 2;
+	const { depth, ofObjects } = shapes();
+	const left = (depth.get(base) ?? 0) - indexed;
+	// Two levels left: the items are arrays. One left: refused only when the items are objects.
+	return left >= 2 || (left === 1 && ofObjects.has(base));
 }
 
 function walkForSyntax(node: ExprNode, line: number, out: Array<{ feature: string; start: number; end: number }>): void {
@@ -249,11 +281,12 @@ export function impactOf(doc: GcodeDocument, fromVersion: string, toVersion: str
 		}
 
 		if (pathEvents.length === 0 && syntaxEvents.length === 0) continue;
-		for (const { expression } of expressionsOfLine(doc, line.index)) {
+		const assigns = line.meta === "var" || line.meta === "global" || line.meta === "set";
+		for (const { source, expression } of expressionsOfLine(doc, line.index)) {
 			for (const event of pathEvents) {
 				if (event.target.type !== "objectModelPath") continue;
 				for (const ref of expression.objectModelPaths) {
-					if (ref.path === event.target.path) {
+					if (ref.path === event.target.path || ref.path.replace(/(\[\])+$/, "") === event.target.path) {
 						findings.push({ event, direction: event.direction, line: line.index, start: ref.start, end: ref.end, message: message(event, event.direction) });
 					}
 				}
@@ -261,6 +294,9 @@ export function impactOf(doc: GcodeDocument, fromVersion: string, toVersion: str
 			if (syntaxEvents.length > 0) {
 				const found: Array<{ feature: string; start: number; end: number }> = [];
 				walkForSyntax(expression.ast, line.index, found);
+				if (assigns && source.kind === "meta" && isObjectArrayValue(expression.ast)) {
+					found.push({ feature: "object-array-to-variable", start: expression.ast.start, end: expression.ast.end });
+				}
 				for (const event of syntaxEvents) {
 					if (event.target.type !== "syntax") continue;
 					for (const hit of found) {

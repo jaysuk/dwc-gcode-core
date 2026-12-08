@@ -19,10 +19,10 @@ const RC1 = "3.7.1-rc.1";
 
 const ids = (text: string, from = STABLE, to = RC1): Array<string> => impactOf(parseDocument(text), from, to).map((f) => f.event.id);
 
-describe("3.7.1-rc.1 is a tracked, provisional release", () => {
-	it("follows 3.7.0 with the 3.7.0+1 build, and is a build rather than a tag", () => {
-		expect(RELEASES.slice(-3).map((r) => r.version)).toEqual([STABLE, "3.7.0+1", RC1]);
-		expect(RELEASES.at(-1)?.kind).toBe("build");
+describe("3.7.1-rc.1 is a tracked release", () => {
+	it("follows 3.7.0 and the 3.7.0+1 build, and is followed by 3.7.1", () => {
+		expect(RELEASES.slice(-4).map((r) => r.version)).toEqual([STABLE, "3.7.0+1", RC1, "3.7.1"]);
+		expect(RELEASES.at(-2)?.kind).toBe("tag");
 		for (const v of [RC1, "3.7.1-rc.1(CAN0)", "3.7.0+1"]) expect(isTrackedRelease(v), v).toBe(true);
 	});
 

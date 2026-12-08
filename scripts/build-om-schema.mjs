@@ -38,7 +38,7 @@ const OUT_DIR = join(ROOT, "src", "objectmodel");
 // (docs/tasks/README.md's support window). Computed once by hand (see 11-object-model-schema.md's
 // Findings) rather than re-run live every build - it changes only when a new RRF release ships, the
 // same review-gated cadence RRF_BASELINE itself moves on.
-const VERSIONS_IN_WINDOW = ["3.6.3", "3.7.0-alpha.2", "3.7.0-beta.1", "3.7.0-beta.2", "3.7.0-beta.3", "3.7.0-rc.1", "3.7.0-rc.2", "3.7.0", "3.7.1-rc.1"];
+const VERSIONS_IN_WINDOW = ["3.6.3", "3.7.0-alpha.2", "3.7.0-beta.1", "3.7.0-beta.2", "3.7.0-beta.3", "3.7.0-rc.1", "3.7.0-rc.2", "3.7.0", "3.7.1-rc.1", "3.7.1"];
 
 // A version the schema cannot carry object-model data for at all (`hasData: false`, never an endpoint of
 // `objectModelPath`/`objectModelChanges`). Empty since `3.7.0-alpha.2` gained data below.
@@ -89,12 +89,13 @@ const DERIVE_FROM_TS_SOURCE = { "3.6.3": "v3.6.3" };
 // fields are unioned into documentation.json's list (and give every path's array depth). `3.7.0-beta.1`
 // to `beta.3` have no tag, so for those two paths present at both 3.6.3 and rc.1 but missing from a beta's
 // documentation.json are read as continuously present by `buildLifetimes`, same as before.
-const UNION_TS_SOURCE = { "3.7.0-rc.1": "v3.7.0-rc.1", "3.7.0-rc.2": "v3.7.0-rc.2", "3.7.0": "v3.7.0", "3.7.1-rc.1": "v3.7.2-rc.2" };
+const UNION_TS_SOURCE = { "3.7.0-rc.1": "v3.7.0-rc.1", "3.7.0-rc.2": "v3.7.0-rc.2", "3.7.0": "v3.7.0", "3.7.1-rc.1": "v3.7.2-rc.2", "3.7.1": "v3.7.3" };
 
 // The npm package (and Duet3D/ObjectModel tag, above) to read for a version when its own name does not exist: RRF 3.7.1-rc.1 is
 // served by @duet3d/objectmodel 3.7.2-rc.2 (DuetWebControl tag v3.7.1-rc.1 pins exactly that; its "Version 3.7.1-rc.1" commit had 3.7.2-rc.1, whose only difference is the default input state), because the
 // 3.7.1 line of the package is the one DWC 3.7.0 shipped with. RRF's own tables still decide (RRF_SOURCE_OVERLAYS).
-const NPM_PACKAGE_FOR = { "3.7.1-rc.1": "3.7.2-rc.2" };
+// RRF 3.7.1 likewise: DuetWebControl tag v3.7.1 pins 3.7.3.
+const NPM_PACKAGE_FOR = { "3.7.1-rc.1": "3.7.2-rc.2", "3.7.1": "3.7.3" };
 
 // Where RRF's own `OBJECT_MODEL_TABLE`s and the `@duet3d/objectmodel` package (documentation.json AND the
 // Duet3D/ObjectModel TypeScript tag) disagree about ONE release, RRF's tables decide (CLAUDE.md rule 12).
@@ -104,7 +105,7 @@ const NPM_PACKAGE_FOR = { "3.7.1-rc.1": "3.7.2-rc.2" };
 // moment it is tracked. `add` entries carry the RRF source they were read from (it becomes the path's
 // `source`); `remove` entries carry a `note` saying where the data went, which the release-event store
 // puts in the "removed" event's description so a user's `{boards[0].accelerometer.runs}` gets an answer.
-const ACCEL_ADD_SOURCE = "RRF 3.7.0 Accelerometers/Accelerometers.cpp:45-57 Accelerometer::objectModelTable (orientation, points, port, resolution, runs, samplingRate), Endstops/EndstopsManager.cpp:87-92,103,112 (sensors.accelerometers, array table 5) - RRF commit 0ee0de8800 'Moved accelerometers from boards[] to sensors.accelerometers[]', Version.h 3.7.0-rc.1+3";
+const ACCEL_ADD_SOURCE = "RRF 3.7.1 Accelerometers/Accelerometers.cpp:45-57 Accelerometer::objectModelTable (orientation, points, port, resolution, runs, samplingRate), Endstops/EndstopsManager.cpp:87-92,103,112 (sensors.accelerometers, array table 5) - RRF commit 0ee0de8800 'Moved accelerometers from boards[] to sensors.accelerometers[]', Version.h 3.7.0-rc.1+3";
 const ACCEL_MOVED = (member) => `moved to sensors.accelerometers[]${member} in 3.7.0-rc.2 - index it by the M955/M956 P number (RRF commit 0ee0de8800; boards[0]'s entry, ExpansionManager.cpp:53,91 and Platform.cpp:215,282 at 3.7.0-rc.1, is gone)`;
 // `3.6.3`: the published `Duet3D/ObjectModel` TypeScript mirror at v3.6.3 declares `move.accelerationTime` and
 // `move.usingSCurve` (third-order, S-curve motion control), but RRF 3.6.3 serves neither: `git grep` for the two keys at
@@ -167,13 +168,20 @@ const RRF_SOURCE_OVERLAYS = {
 	// 3.7.0 stable (read at the 3.7-dev head 86eaac524, 2026-10-05): the motion-system copy of filePosition appears (RRF commit 6039ab7eb4).
 	"3.7.0": {
 		add: [
-			{ path: "move.motionSystems[].currentMove.filePosition", source: "RRF 3.7.0 Movement/RawMove.cpp:82 MovementState::objectModelTable - { \"filePosition\", OBJECT_MODEL_FUNC_IF(GetCurrentMoveFilePosition(...) != noFilePosition, ...) } (RRF commit 6039ab7eb4 \"Added filePosition to move.motionSystems[].currentMove\", first in the 3.7.0-rc.2+1 build); absent from the 3.7.0-rc.2 tag" },
+			{ path: "move.motionSystems[].currentMove.filePosition", source: "RRF 3.7.1 Movement/RawMove.cpp:82 MovementState::objectModelTable - { \"filePosition\", OBJECT_MODEL_FUNC_IF(GetCurrentMoveFilePosition(...) != noFilePosition, ...) } (RRF commit 6039ab7eb4 \"Added filePosition to move.motionSystems[].currentMove\", first in the 3.7.0-rc.2+1 build); absent from the 3.7.0-rc.2 tag" },
 		],
 		remove: [],
 	},
 	// 3.7.1-rc.1 (read at the tag, commit d9ae9425e): the board-0 table loses `maxHeaters` (RRF commit f8c8a1d69 "Fixed issue #1297", Platform/Platform.cpp
 	// Platform::objectModelTable - the entry and one slot of the section-0 descriptor go; `git grep '"maxHeaters"' 3.7.1-rc.1 -- src` finds nothing). The mirror (3.7.2-rc.2) still lists it.
 	"3.7.1-rc.1": {
+		add: [],
+		remove: [
+			{ path: "boards[].maxHeaters", note: "RRF 3.7.1-rc.1 no longer serves boards[0].maxHeaters (commit f8c8a1d69, Platform/Platform.cpp objectModelTable)" },
+		],
+	},
+	// 3.7.1 is the same here (`git grep '"maxHeaters"' 3.7.1 -- src` finds nothing); the mirror (3.7.3) still lists it.
+	"3.7.1": {
 		add: [],
 		remove: [
 			{ path: "boards[].maxHeaters", note: "RRF 3.7.1-rc.1 no longer serves boards[0].maxHeaters (commit f8c8a1d69, Platform/Platform.cpp objectModelTable)" },
@@ -373,7 +381,8 @@ function stripMethodBodies(body) {
 function parseTopLevelFields(body) {
 	const stripped = stripMethodBodies(body);
 	const fields = new Map();
-	const fieldStartRe = /(?:^|\n)[ \t]*((?:public\s+|private\s+|protected\s+|readonly\s+|override\s+|static\s+)*)(\w+)\s*:\s*/g;
+	// From ObjectModel v3.7.3 a field may carry decorators (`@live`, `@verbose`, `@obsolete`) before its name.
+	const fieldStartRe = /(?:^|\n)[ \t]*((?:@\w+(?:\([^()]*\))?\s+|public\s+|private\s+|protected\s+|readonly\s+|override\s+|static\s+)*)(\w+)\s*:\s*/g;
 	let m;
 	while ((m = fieldStartRe.exec(stripped)) !== null) {
 		const modifiers = m[1];

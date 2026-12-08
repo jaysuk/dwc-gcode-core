@@ -73,6 +73,8 @@ const SEVERITY_OVERRIDES: Readonly<Record<string, SeverityOverride>> = {
 	// Only a driver in phase-stepping mode, and only the holding current; a G20-only distance fix. Nothing in a file to change.
 	"m917-honoured-in-phase-stepping": { upgrade: "info" },
 	"m675-rotational-axis-conversion": { upgrade: "info" },
+	// The line is refused from 3.7.1; moving back it works again.
+	"expr-object-array-to-variable": { upgrade: "breaks", downgrade: "info" },
 	// An omitted P is an error from this release on (the rule below confirms a line really omits it).
 	"m955-p-required": "breaks",
 	"m956-p-required": "breaks",

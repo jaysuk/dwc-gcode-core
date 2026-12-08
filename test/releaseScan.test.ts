@@ -48,7 +48,8 @@ describe("RELEASES", () => {
 	it("matches a board's own version string, suffix and all", () => {
 		expect(isTrackedRelease("3.7.0-rc.2(CAN0)")).toBe(true);
 		expect(isTrackedRelease("3.7.0-rc.1+2")).toBe(true);
-		expect(isTrackedRelease("3.7.1")).toBe(false);
+		expect(isTrackedRelease("3.7.1")).toBe(true);
+		expect(isTrackedRelease("3.7.2")).toBe(false);
 	});
 });
 
@@ -94,7 +95,7 @@ describe("catalogue coverage", () => {
 		expect(scanImpact(files, "3.6.3", "3.7.0-rc.2").coverage).toEqual({ predatesCatalogue: false, beyondCatalogue: false });
 		expect(scanImpact(files, "3.5.4", "3.7.0-rc.2").coverage).toEqual({ predatesCatalogue: true, beyondCatalogue: false });
 		expect(scanImpact(files, "3.7.0-rc.2", "3.5.4").coverage.predatesCatalogue).toBe(true);
-		expect(scanImpact(files, "3.6.3", "3.7.1").coverage).toEqual({ predatesCatalogue: false, beyondCatalogue: true });
+		expect(scanImpact(files, "3.6.3", "3.7.2").coverage).toEqual({ predatesCatalogue: false, beyondCatalogue: true });
 		expect(scanImpact(files, "3.7.0-rc.2(CAN0)", "3.6.3").coverage).toEqual({ predatesCatalogue: false, beyondCatalogue: false });
 	});
 });

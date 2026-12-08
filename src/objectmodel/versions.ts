@@ -49,8 +49,12 @@ export const OBJECT_MODEL_VERSIONS: ReadonlyArray<ObjectModelVersionInfo> = [
 	{
 		"version": "3.7.1-rc.1",
 		"hasData": true
+	},
+	{
+		"version": "3.7.1",
+		"hasData": true
 	}
 ];
 
 /** The newest RRF release this schema has object-model data for. */
-export const OBJECT_MODEL_BASELINE = "3.7.1-rc.1";
+export const OBJECT_MODEL_BASELINE = "3.7.1";

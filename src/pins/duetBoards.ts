@@ -88,7 +88,7 @@ export const DUET_BOARD_PIN_TABLES: ReadonlyArray<BoardPinTable> = Object.freeze
 			}
 		],
 		"sources": [
-			"RRF 3.7.0 Config/Pins_Duet3_INDX.h PinTable[]"
+			"RRF 3.7.1 Config/Pins_Duet3_INDX.h PinTable[]"
 		]
 	},
 	{
