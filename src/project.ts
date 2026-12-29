@@ -468,6 +468,25 @@ function resolvedPinIdentity(boardAddress: number, baseName: string, boards: Rea
 }
 
 /**
+ * `M308 Y` types that never reserve the pin in `P`, in `ReducedStringEquals` form (lower case, no `-`/`_`).
+ * RRF 3.7.1 and Duet3Expansion `Heating/Sensors/*.h`: only classes derived from `SensorWithPort` allocate a port.
+ * - derived straight from `TemperatureSensor`/`I2CTemperatureSensor`: `P` only carries the board address
+ *   (`Heat::ConfigureSensor`, `RemoveBoardAddress`), so `P"124.dummy"` may repeat; for `current` it names a source;
+ * - derived from `AdditionalOutputSensor`: `P"S<n>.<output>"` names a parent sensor (`ConfigurePort`), not a pin.
+ */
+const PINLESS_SENSOR_TYPES: ReadonlySet<string> = new Set([
+	"mcutemp", "boardtemp", "drivers", "driversduex", "current", "thermopiletpis.object",
+	"thermopiletpis.ambient", "thermopiletpis.environment", "dhthumidity", "bmepressure", "bmehumidity",
+	"bme68xpressure", "bme68xhumidity", "bme68xgas", "ads131.chan1",
+]);
+
+function isPinlessSensor(cmd: LexedCommand): boolean {
+	if (cmd.code !== "M308") return false;
+	const type = paramValue(cmd, "Y");
+	return type !== null && type.kind !== "expression" && PINLESS_SENSOR_TYPES.has(unquoteString(type.value.trim()).toLowerCase().replace(/[-_]/g, ""));
+}
+
+/**
  * Every reviewed command's `kind: "pin"` parameter, generically off the dictionary itself - the same
  * approach `axisSymbolSites` already uses for `axisParameters`, rather than hand-listing the (small
  * but real, task 17's own Findings) set of pin-bearing commands. Always `role: "use"` - assigning a
@@ -506,7 +525,7 @@ function resolvedPinIdentity(boardAddress: number, baseName: string, boards: Rea
  * independent address per segment.
  */
 function pinSymbolSites(cmd: LexedCommand, spec: ReturnType<typeof commandSpec>, boards: ReadonlyMap<number, string> | undefined): Array<{ id: string; param: LexedParam }> {
-	if (spec === null) return [];
+	if (spec === null || isPinlessSensor(cmd)) return [];
 	const sites: Array<{ id: string; param: LexedParam }> = [];
 	for (const paramSpec of spec.parameters) {
 		if (paramSpec.kind !== "pin") continue;

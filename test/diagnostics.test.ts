@@ -951,6 +951,22 @@ describe("project/pin-already-used (task 17, Part B, Step 8)", () => {
 		expect(projectDiagsFor(files, "project/pin-already-used")).toHaveLength(0);
 	});
 
+	// Reported from a real config: "124.dummy" twice, once for the MCU temperature and once for the drivers.
+	it("M308 sensor types that reserve no pin can repeat P - it only names the board (or the parent sensor)", () => {
+		const text = [
+			'M308 S12 P"124.dummy" Y"mcu-temp"', 'M308 S13 P"124.dummy" Y"drivers" A"SB2040 Driver Temp"', 'M308 S14 P"124.dummy" Y"board-temp"',
+			'M308 S20 P"S3.1" Y"dht-humidity"', 'M308 S21 P"S3.1" Y"bme-humidity"', "",
+		].join("\n");
+		const files: Array<ProjectFile> = [{ path: "0:/sys/config.g", text }];
+		const boards = new Map([[0, "btt/octopuspro1_1_h723"], [124, "btt/octopuspro1_1_h723"]]);
+		expect(projectDiagsFor(files, "project/pin-already-used")).toHaveLength(0);
+		expect(projectDiagsFor(files, "project/unknown-pin-name", { ...OPTS, boards })).toHaveLength(0);
+	});
+	it("...but a sensor that does use its pin is still flagged", () => {
+		const files: Array<ProjectFile> = [{ path: "0:/sys/config.g", text: 'M308 S0 P"124.temp0" Y"thermistor"\nM308 S1 P"124.temp0" Y"thermistor"\n' }];
+		expect(projectDiagsFor(files, "project/pin-already-used")).toHaveLength(1);
+	});
+
 	// The user's own reported case: M574's P can name TWO endstop pins joined with "+"
 	// (IoPort::AssignPort(s), a real, pervasive RRF convention - not M574-specific, see project.ts's
 	// own pinSymbolSites doc comment for the other confirmed commands: M558 C, M955 C, M308 P/DHT).

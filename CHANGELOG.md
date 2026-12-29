@@ -2,6 +2,11 @@
 
 Hand-kept list of user-visible changes, in addition to the release workflow's own generated notes.
 
+## 1.41.1 - 2026-12-29
+
+- **`project/pin-already-used`** and **`project/unknown-pin-name`** no longer count `M308 P` as a pin for sensor types that reserve none (`mcu-temp`, `drivers`, `board-temp`, `current`, humidity and other additional outputs). `P"124.dummy"` only names the board, so it can be used more than once.
+- `Project.symbols` no longer lists those values as `pin` symbols.
+
 ## 1.41.0 - 2026-12-08
 
 RRF **3.7.1** (tag `197a39311`, 2026-12-07). `RRF_BASELINE` and `rrf.baseline` move from `3.7.0` to `3.7.1`; `3.7.1-rc.1` becomes a `tag` entry. The `git diff 3.7.1-rc.1 3.7.1 -- src` is read whole (`docs/rrf-triage/per-release/3.7.1-rc.1..3.7.1.md`). 3.7.1 adds no G-code command or parameter.
