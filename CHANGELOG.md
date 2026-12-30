@@ -2,6 +2,18 @@
 
 Hand-kept list of user-visible changes, in addition to the release workflow's own generated notes.
 
+## 1.42.0 - 2026-12-30
+
+Variables are followed through a file the way RRF runs it (`if`/`elif`/`else`, `while`, `break`/`continue`, `M99`, `abort`, `&`/`|`/`?:` short-circuiting, and blocks made by indentation alone).
+
+- **`project/undefined-symbol`** no longer reports a global inside `exists(...)`, or one the file has made sure of first: `if exists(global.x)`, `exists(global.x) && global.x > 1`, the `else` of `!exists`, or an `M99`/`abort` when it is missing. It now also reports `set` on a global that no file creates, and globals used in `set global.x[i] = ...` (element assignments were not read at all).
+- New **`structure/undeclared-variable`** (error): a `var` that isn't declared in the file, is used too early, or was declared in an indented block that has ended. In a project the message says when the calling file has the variable, which a macro can't see.
+- New **`structure/variable-already-declared`** (error): `var`/`global` for a variable that already exists at that point in the file. For a global this replaces `project/duplicate-definition` on the same line.
+- New **`structure/missing-global`** (error): a global used where `exists()` has just found it missing.
+- **`project/duplicate-definition`** ignores a global that is only created after checking that it doesn't exist.
+- New module `variables` (`traceVariables`, `joinGlobals`, `forgetMissing`, `globalStatus`): the status of every variable at every place it is used, with a hook for following the macros a file runs. `SymbolSite` gains `guarded` and `assigns` for globals; `Project.symbols` lists `set` as a use. `canonicalPath` is exported.
+- Not run on a board.
+
 ## 1.41.1 - 2026-12-29
 
 - **`project/pin-already-used`** and **`project/unknown-pin-name`** no longer count `M308 P` as a pin for sensor types that reserve none (`mcu-temp`, `drivers`, `board-temp`, `current`, humidity and other additional outputs). `P"124.dummy"` only names the board, so it can be used more than once.

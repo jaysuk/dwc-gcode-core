@@ -17,18 +17,18 @@
  * handling to cite line-by-line); `0:/sys/config.g` and `/SYS/CONFIG.G` are the same file to this
  * module for exactly that reason.
  */
-import { parseAssignment } from "./meta.js";
 import { customCodesOf, macroFileForCode, reachesMacroFile } from "./files/customCodes.js";
 import { eventByType } from "./files/events.js";
 import { classifyFile, type FileKind } from "./files/kinds.js";
 import { parseMenu, type MenuDocument } from "./files/menu.js";
 import { commandSpec } from "./dictionary/commands.js";
 import {
-	expressionsOfLine, parseDocument, type Block, type DocumentLine, type GcodeDocument,
+	parseDocument, type Block, type DocumentLine, type GcodeDocument,
 } from "./document.js";
 import type { LexedCommand, LexedParam, MachineMode } from "./lex.js";
 import { unquoteString } from "./params.js";
 import { lookupPinName } from "./pins/tables.js";
+import { traceVariables } from "./variables.js";
 
 export interface ProjectFile {
 	path: string;
@@ -53,6 +53,12 @@ export interface SymbolSite {
 	end: number;
 	conditional: boolean;
 	dynamic: boolean;
+	/** Globals only: nothing goes wrong here if no file defines the global. It is the argument of `exists()`, was
+	 *  checked or created earlier in the same file, or is on a line that never runs (`variables.ts`). For a
+	 *  definition: the file has already checked that the global doesn't exist yet, or the line never runs. */
+	guarded?: true;
+	/** Globals only: this is a `set`, not a read. */
+	assigns?: true;
 }
 
 export interface ProjectSymbol {
@@ -101,7 +107,7 @@ export interface Project {
 /** Strips a `<digit>:` volume prefix and any leading slash, lowercases, and collapses backslashes to
  *  forward slashes - the form every path is compared in. `0:/sys/config.g`, `/sys/config.g` and
  *  `sys/config.g` (relative to the SD root) all canonicalise to `sys/config.g`. */
-function canonicalPath(path: string): string {
+export function canonicalPath(path: string): string {
 	let p = path.replace(/\\/g, "/");
 	if (/^\d+:/.test(p)) p = p.slice(p.indexOf(":") + 1);
 	if (p.startsWith("/")) p = p.slice(1);
@@ -647,43 +653,22 @@ function addSymbolsForCommand(table: SymbolTable, path: string, doc: GcodeDocume
 	}
 }
 
-/** `global`/`var`/`set` (task 06's `parseAssignment`) and `{global....}` references (task 07's
- *  `expressionsOfLine`) - the one symbol type this module can track with full expression-level
- *  precision, since both halves already exist from earlier tasks. `var.` (function-local) is
- *  deliberately NOT tracked as a project-wide symbol - it never outlives the file/macro invocation
- *  it's declared in, so cross-file definitions/uses don't apply to it the way they do to `global.`. */
+/** Every global a file creates, reads, sets or tests with `exists()`, found by following the file
+ *  (`traceVariables`), so a site also says whether the file made sure of it first. `var.` is deliberately NOT
+ *  tracked as a project-wide symbol - it never outlives the file/macro invocation it's declared in; the
+ *  `structure/undeclared-variable` rule judges those, file by file. */
 function addGlobalSymbols(table: SymbolTable, path: string, doc: GcodeDocument): void {
-	for (const line of doc.lines) {
-		if (line.meta === "global") {
-			const assignment = parseAssignment(line.raw);
-			if (assignment !== null && assignment.scope === "global") {
-				table.add("global", assignment.name, "define", {
-					file: path, line: line.index,
-					start: line.start + assignment.nameStart, end: line.start + assignment.nameEnd,
-					conditional: isConditional(doc.blocks, line.index), dynamic: false,
-				});
-			}
-		}
-		for (const { expression } of expressionsOfLine(doc, line.index)) {
-			for (const v of expression.variables) {
-				if (v.scope !== "global") continue;
-				// The expression parser names an indexed use by its access path ("X[]" for global.X[0]);
-				// the symbol is the variable itself. RRF looks up the name up to the first '[' or '.' and
-				// only then indexes into the value (RRF 3.7.1 GCodes/GCodeBuffer/ExpressionParser.cpp:2388-2391,
-				// GetVariableValue 2377: vars->Lookup(name, pos - name, ...)).
-				table.add("global", globalVariableName(v.name), "use", {
-					file: path, line: line.index, start: v.start, end: v.end,
-					conditional: isConditional(doc.blocks, line.index), dynamic: false,
-				});
-			}
-		}
+	for (const site of traceVariables(doc).sites) {
+		if (site.scope !== "global") continue;
+		const define = site.role === "declare";
+		const guarded = !site.reachable || site.role === "exists" || site.status === (define ? "undefined" : "defined");
+		table.add("global", site.name, define ? "define" : "use", {
+			file: path, line: site.line, start: site.start, end: site.end,
+			conditional: isConditional(doc.blocks, site.line), dynamic: false,
+			...(guarded ? { guarded: true as const } : {}),
+			...(site.role === "set" ? { assigns: true as const } : {}),
+		});
 	}
-}
-
-/** The variable a `global.` access path refers to: "X[]" and "X[][]" are X. */
-function globalVariableName(path: string): string {
-	const cut = path.search(/[[.]/);
-	return cut === -1 ? path : path.slice(0, cut);
 }
 
 /** A filament is "defined" by the mere existence of its own `0:/filaments/<name>/` directory in the

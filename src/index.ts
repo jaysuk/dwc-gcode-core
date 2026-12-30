@@ -33,6 +33,7 @@ export * from "./releases/releases.js";
 export * from "./releases/scan.js";
 export * from "./releases/actions.js";
 export * from "./releases/diagnostics.js";
+export * from "./variables.js";
 export * from "./project.js";
 export * from "./diagnostics/schema.js";
 export * from "./diagnostics/rules.js";

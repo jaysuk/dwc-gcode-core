@@ -22,7 +22,8 @@ import type { MenuDocument } from "../files/menu.js";
 import { MENU_MAX_LINE_LENGTH, resolveMenuDocument } from "../display/menuModel.js";
 import { classifyMenuValueCode } from "../display/menuValues.js";
 import { parseHeightMap } from "../files/heightmap.js";
-import type { Project, SymbolSite } from "../project.js";
+import { canonicalPath, type Project, type SymbolSite } from "../project.js";
+import { traceVariables, type VariableSite } from "../variables.js";
 import { lookupPinName, platformOfBoard } from "../pins/tables.js";
 import type { Diagnostic, DiagnoseOptions, RuleInfo } from "./schema.js";
 
@@ -54,6 +55,15 @@ export const RULES: ReadonlyArray<RuleInfo> = [
 	{ id: "structure/macro-command-not-last", severity: "warning", category: "structure",
 		description: "G28, G29, G32 or M98 shares a line with another command - the wiki says a macro-invoking command must be alone on its line.",
 		sources: ["wiki Gcodes.md \"Multiple commands on a single line\""] },
+	{ id: "structure/undeclared-variable", severity: "error", category: "structure",
+		description: "A var is read or set where it doesn't exist: never declared in this file, declared further down, or declared in an indented block that has ended. A macro can't see the variables of the file that called it. A use that exists() makes sure of is not reported.",
+		sources: ["RRF 3.7.1 GCodes/GCodeBuffer/StringParser.cpp ProcessSetCommand \"unknown variable '%s'\"", "RRF 3.7.1 GCodes/GCodeMachineState.cpp EndBlock (variables.EndScope)", "RRF 3.7.1 GCodes/GCodes.cpp DoFileMacroWithParameters (AssignFrom(initialVariables))"] },
+	{ id: "structure/variable-already-declared", severity: "error", category: "structure",
+		description: "A var or global statement creates a variable that certainly exists already at that point in the same file. RRF refuses it; an existing variable is changed with set.",
+		sources: ["RRF 3.7.1 GCodes/GCodeBuffer/StringParser.cpp ProcessVarOrGlobalCommand \"variable '%s' already exists\""] },
+	{ id: "structure/missing-global", severity: "error", category: "structure",
+		description: "A global is read or set where the file has just found, with exists(), that it doesn't exist, and nothing since could have created it.",
+		sources: ["RRF 3.7.1 GCodes/GCodeBuffer/StringParser.cpp ProcessSetCommand \"unknown variable '%s'\"", "RRF 3.7.1 GCodes/GCodeBuffer/ExpressionParser.cpp GetVariableValue"] },
 	{ id: "structure/capitalised-meta-keyword", severity: "warning", category: "structure",
 		description: "A line's own content case-insensitively matches a meta keyword (if/elif/else/while/break/continue/abort/var/global/set/echo/skip) but isn't all-lowercase - RRF's own recognition is case-sensitive, so this line is not read as a meta-command at all and RRF reports \"Bad command\" for it.",
 		sources: ["dwc-gcode-core src/metaKeywords.ts metaKeywordOf - cited to RRF's own ProcessConditionalGCode length-then-text dispatch (task 06)"] },
@@ -89,10 +99,10 @@ export const RULES: ReadonlyArray<RuleInfo> = [
 
 	// project
 	{ id: "project/undefined-symbol", severity: "error", category: "project",
-		description: "A tool/heater/sensor/fan/axis/probe/endstop/accelerometer/spindle/global/filament is referenced but never defined anywhere in the project. NOT checked for extruder/driver: SYMBOL_RULES only records USES for those two (RRF has no single command that \"creates\" an extruder or driver number the way M950/M563/M308 do for the others), so \"undefined\" would misfire on every ordinary config.",
+		description: "A tool/heater/sensor/fan/axis/probe/endstop/accelerometer/spindle/global/filament is referenced but never defined anywhere in the project. A global may be missing inside exists(), and where the file has made sure of it first (if exists(...), exists(...) && ..., an M99 or abort when it is missing). NOT checked for extruder/driver: SYMBOL_RULES only records USES for those two (RRF has no single command that \"creates\" an extruder or driver number the way M950/M563/M308 do for the others), so \"undefined\" would misfire on every ordinary config.",
 		sources: ["dwc-gcode-core src/project.ts SYMBOL_RULES (task 13)"] },
 	{ id: "project/duplicate-definition", severity: "warning", category: "project",
-		description: "The same numbered/named resource is defined more than once (unconditionally) in the project - except a filament, whose config.g/load.g/unload.g each legitimately add their own definition site for the same name by design. A line that frees the resource (M950 ... C\"nil\", M574 <axis> P\"nil\") is not a definition, and an expression-valued number ({...}) is not compared, since it can name a different resource each time.",
+		description: "The same numbered/named resource is defined more than once (unconditionally) in the project - except a filament, whose config.g/load.g/unload.g each legitimately add their own definition site for the same name by design. A line that frees the resource (M950 ... C\"nil\", M574 <axis> P\"nil\") is not a definition, and an expression-valued number ({...}) is not compared, since it can name a different resource each time. A global created only after checking that it doesn't exist is not one either.",
 		sources: ["dwc-gcode-core src/project.ts (task 13) - a definition site's own conditional flag; addFilamentSymbols's own per-file-kind definition sites"] },
 	{ id: "project/order-dependency", severity: "warning", category: "project",
 		description: "A command the dictionary says must follow another (mustFollow) is used before that other command is ever defined/run anywhere earlier in the project.",
@@ -826,6 +836,7 @@ export function diagnoseDocumentRules(doc: GcodeDocument, path: string, options:
 	}
 	const rest = [
 		...checkStructure(doc, path, options),
+		...checkVariables(doc, path, options, project),
 		...checkDictionary(doc, path, options, project),
 		...checkObjectModel(doc, path, options),
 		...checkRelease(doc, path, options),
@@ -838,6 +849,43 @@ export function diagnoseDocumentRules(doc: GcodeDocument, path: string, options:
 	// `Tool change`: the T is a word, not a second command on the line.
 	const kept = syntax.filter((d) => !(d.rule === "structure/document-error" && d.message.startsWith("A T command") && textFrom.has(d.line)));
 	return [...kept, ...rest];
+}
+
+// ── variables ────────────────────────────────────────────────────────────────────────────────────
+
+function checkVariables(doc: GcodeDocument, path: string, options: DiagnoseOptions, project: Project | undefined): Array<Diagnostic> {
+	const out: Array<Diagnostic> = [];
+	const { sites } = traceVariables(doc);
+	const add = (rule: string, site: VariableSite, message: string): void => {
+		const d = makeDiag(rule, options, path, site.line, site.start, site.end, message, RULE_BY_ID.get(rule)!.sources);
+		if (d !== null) out.push(d);
+	};
+	for (const site of sites) {
+		if (!site.reachable || site.role === "exists") continue;
+		const full = `${site.scope}.${site.name}`;
+		if (site.role === "declare") {
+			if (site.status === "defined") add("structure/variable-already-declared", site, `${full} already exists here, so RRF refuses to create it again. Use: set ${full} = ...`);
+		} else if (site.status === "undefined") {
+			if (site.scope === "global") add("structure/missing-global", site, `${full} is ${site.role === "set" ? "set" : "used"} where exists() has just found that it doesn't exist`);
+			else add("structure/undeclared-variable", site, `${full} ${whyUndeclared(site, sites, path, project)}`);
+		}
+	}
+	return out;
+}
+
+function whyUndeclared(site: VariableSite, sites: ReadonlyArray<VariableSite>, path: string, project: Project | undefined): string {
+	const declared = sites.filter((s) => s.scope === "var" && s.role === "declare" && s.name === site.name);
+	const before = declared.filter((s) => s.line < site.line).pop();
+	if (before !== undefined) return `doesn't exist here: the one declared on line ${before.line + 1} ended with its indented block`;
+	if (declared.length > 0) return `is used before it is declared on line ${declared[0].line + 1}`;
+	const caller = project?.calls.find((c) => {
+		if (!c.resolved || c.from.file === path || c.to !== canonicalPath(path)) return false;
+		const entry = project.files.get(c.from.file);
+		return entry?.doc != null && GCODE_FILE_KINDS.has(entry.kind)
+			&& traceVariables(entry.doc as GcodeDocument).sites.some((s) => s.scope === "var" && s.role === "declare" && s.name === site.name);
+	});
+	if (caller !== undefined) return `isn't declared in this file. ${caller.from.file} declares one, but a macro can't see the variables of the file that called it: pass the value as a parameter`;
+	return "isn't declared in this file";
 }
 
 // ── project-level rules ─────────────────────────────────────────────────────────────────────────
@@ -890,14 +938,16 @@ function duplicateDefinitions(defs: ReadonlyArray<SymbolSite>, releases: Readonl
 	return out;
 }
 
-function checkProjectSymbols(project: Project, options: DiagnoseOptions): Array<Diagnostic> {
+/** `reported`: "file:start" of each global the file-by-file rules have already reported, more precisely. */
+function checkProjectSymbols(project: Project, options: DiagnoseOptions, reported: ReadonlySet<string>): Array<Diagnostic> {
 	const out: Array<Diagnostic> = [];
 	for (const symbol of project.symbols) {
 		if (UNDEFINED_CHECK_TYPES.has(symbol.type) && symbol.definitions.length === 0) {
 			for (const use of symbol.uses) {
+				if (use.guarded || (symbol.type === "global" && reported.has(`${use.file}:${use.start}`))) continue;
 				if (use.dynamic) continue; // "info at most" per the task's own Traps - not modelled as a diagnostic here
 				const d = makeDiag("project/undefined-symbol", options, use.file, use.line, use.start, use.end,
-					`${symbol.type} ${symbol.id} is used but never defined anywhere in this project`,
+					`${symbol.type} ${symbol.id} is ${use.assigns ? "set" : "used"} but never defined anywhere in this project`,
 					RULE_BY_ID.get("project/undefined-symbol")!.sources);
 				if (d !== null) out.push(d);
 			}
@@ -937,9 +987,10 @@ function checkProjectSymbols(project: Project, options: DiagnoseOptions): Array<
 		if (DUPLICATE_CHECK_EXCLUDED_TYPES.has(symbol.type)) continue;
 		// An expression-valued id ({global.n}) can name a different resource each time it runs, so two such sites with the
 		// same text are not known to collide - skipped here as the undefined check above skips dynamic uses.
-		const unconditionalDefs = symbol.definitions.filter((s) => !s.conditional && !s.dynamic);
+		const unconditionalDefs = symbol.definitions.filter((s) => !s.conditional && !s.dynamic && !s.guarded);
 		if (unconditionalDefs.length > 1) {
 			for (const site of duplicateDefinitions(unconditionalDefs, symbol.releases ?? [])) {
+				if (symbol.type === "global" && reported.has(`${site.file}:${site.start}`)) continue;
 				const d = makeDiag("project/duplicate-definition", options, site.file, site.line, site.start, site.end,
 					`${symbol.type} ${symbol.id} is defined more than once`, RULE_BY_ID.get("project/duplicate-definition")!.sources);
 				if (d !== null) out.push(d);
@@ -1132,7 +1183,7 @@ export function diagnoseProjectRules(project: Project, options: DiagnoseOptions)
 			out.push(...checkHeightMapFile(entry.text, path, options));
 		}
 	}
-	out.push(...checkProjectSymbols(project, options));
+	out.push(...checkProjectSymbols(project, options, new Set(out.filter((d) => d.rule === "structure/variable-already-declared" || d.rule === "structure/missing-global").map((d) => `${d.file}:${d.start}`))));
 	out.push(...checkProjectCalls(project, options));
 	out.push(...checkOrderDependencies(project, options));
 	return out;
