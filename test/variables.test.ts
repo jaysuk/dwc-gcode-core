@@ -4,7 +4,7 @@ import { parseDocument } from "../src/document.js";
 import { diagnoseDocument, diagnoseProject } from "../src/diagnostics/diagnose.js";
 import { loadProject, type ProjectFile } from "../src/project.js";
 import { RRF_BASELINE } from "../src/rrf.js";
-import { traceVariables, UNKNOWN_GLOBALS, type GlobalsState } from "../src/variables.js";
+import { forgetConditions, traceVariables, UNKNOWN_GLOBALS, type GlobalsState } from "../src/variables.js";
 
 const T = "\t";
 const src = (...lines: Array<string>): string => lines.join("\n") + "\n";
@@ -265,5 +265,145 @@ describe("agrees with running the file", () => {
 		}
 		expect(checked).toBeGreaterThan(20_000);
 		expect(certain / checked).toBeGreaterThan(0.5); // it does commit itself, rather than say "unknown" throughout
+	}, 60_000);
+});
+
+describe("the same condition twice", () => {
+	const missing: GlobalsState = { known: new Map(), others: "undefined" };
+	/** The status of the last global mentioned, when none existed at the start. */
+	const end = (...lines: Array<string>): string => traceVariables(parseDocument(src(...lines)), { globals: missing, afterCommands: (_l, g) => g }).sites.at(-1)!.status;
+	const MON = "#sensors.filamentMonitors > 0";
+	const create = (cond: string): Array<string> => [`if ${cond}`, T + "global a = 1"];
+	const use = (cond: string): Array<string> => [`if ${cond}`, T + "echo global.a"];
+
+	it.each<[string, Array<string>]>([
+		["created if missing and the condition holds, used under the condition", [...create(`!exists(global.a) && ${MON}`), ...use(MON)]],
+		["written the other way round", [...create(MON), ...use("0 < #sensors.filamentMonitors")]],
+		["as != 0", [...create(MON), ...use("#sensors.filamentMonitors != 0")]],
+		["as >= 1", [...create(MON), ...use("#sensors.filamentMonitors >= 1")]],
+		["the else of the opposite", [...create(MON), "if #sensors.filamentMonitors = 0", T + "echo 1", "else", T + "echo global.a"]],
+		["with more conditions", [...create(MON), ...use(`state.upTime > 5 && ${MON}`)]],
+		["both of two", [...create(`${MON} && state.upTime > 5`), ...use(`state.upTime > 5 && ${MON}`)]],
+		["both of two, and one more", [...create(`${MON} && state.upTime > 5`), ...use(`state.upTime > 5 && global.f && ${MON}`)]],
+		["one of two, the same way", [...create(`${MON} || state.upTime > 5`), ...use(`state.upTime > 5 || ${MON}`)]],
+		["one of two, used under the first", [...create(`${MON} || state.upTime > 5`), ...use(MON)]],
+		["three, checked last", [...create(`${MON} && state.upTime > 5 && !exists(global.a)`), ...use(`${MON} && state.upTime > 5`)]],
+		["either of two, both creating it", [...create(MON), "elif state.upTime > 5", T + "global a = 2", ...use("state.upTime > 5")]],
+		["left early otherwise", [...create(MON), "if #sensors.filamentMonitors = 0", T + "M99", "echo global.a"]],
+		["kept in a var", [`var has = ${MON}`, ...create("var.has"), ...use("var.has")]],
+		["kept in a var, then written out", [`var has = ${MON}`, ...create("var.has"), ...use(MON)]],
+		["a parameter, with a command between", [...create("exists(param.S)"), "M118 S\"x\"", ...use("exists(param.S)")]],
+		["the rest of an &&", [...create(MON), `echo ${MON} && global.a > 1`]],
+		["another global", ["global b = true", ...create("global.b"), ...use("global.b")]],
+	])("the global is there: %s", (_name, lines) => expect(end(...lines)).toBe("unknown"));
+
+	it.each<[string, Array<string>]>([
+		["another condition", [...create(MON), ...use("state.upTime > 5")]],
+		["the opposite", [...create(MON), ...use("#sensors.filamentMonitors = 0")]],
+		["another number", [...create("#sensors.filamentMonitors > 1"), ...use(MON)]],
+		["only one of two", [...create(`${MON} && state.upTime > 5`), ...use(MON)]],
+		["one or the other", [...create(MON), ...use(`${MON} || state.upTime > 5`)]],
+		["after the block", [...create(MON), `if ${MON}`, T + "echo 1", "echo global.a"]],
+		["a var set in between", ["var has = state.upTime > 5", ...create("var.has"), "set var.has = true", ...use("var.has")]],
+		["a global set in between", ["global b = state.upTime > 5", ...create("global.b"), "set global.b = true", ...use("global.b")]],
+		["the round of a loop", ["while iterations < 3", T + "if iterations = 1", T + T + "global a = 1", T + "if iterations = 1", T + T + "echo global.a"]],
+		["what a loop waited for", ["while state.upTime < 5", T + "if state.upTime = 2", T + T + "global a = 1", "echo global.a"]],
+		["random()", [...create("random(2) > 0"), ...use("random(2) > 0")]],
+	])("the global may be missing: %s", (_name, lines) => expect(end(...lines)).toBe("maybe"));
+
+	it("goes with the globals to the next file, except what is about parameters or a global that is set", () => {
+		const exit = (cond: string): GlobalsState => traceVariables(parseDocument(src(...create(cond))), { globals: missing }).exit!;
+		const next = (globals: GlobalsState, cond: string): string => traceVariables(parseDocument(src(...use(cond))), { globals }).sites.at(-1)!.status;
+		expect(next(exit(MON), MON)).toBe("unknown");
+		expect(next(exit("exists(param.S)"), "exists(param.S)")).toBe("maybe");
+		expect(next(exit("state.upTime > global.b"), "state.upTime > global.b")).toBe("unknown");
+		expect(next(forgetConditions(exit("state.upTime > global.b"), ["c", "b"]), "state.upTime > global.b")).toBe("maybe");
+		expect(next(forgetConditions(exit("state.upTime > global.bb"), ["b"]), "state.upTime > global.bb")).toBe("unknown");
+	});
+	it("tells the file it calls what holds at the call", () => {
+		const seen: Array<string> = [];
+		traceVariables(parseDocument(src(...create(MON), `if ${MON}`, T + "M98 P\"x.g\"", "M98 P\"x.g\"")), {
+			globals: missing,
+			afterCommands: (_l, globals) => { seen.push(traceVariables(parseDocument("echo global.a\n"), { globals }).sites[0].status); return globals; },
+		});
+		expect(seen).toEqual(["unknown", "maybe"]);
+	});
+
+	/** Random macros whose conditions keep their answer for a whole run. Run every way; "unknown" must mean it is there. */
+	it("agrees with running 4000 random files", () => {
+		type Env = { facts: Array<boolean>; globals: Map<string, boolean>; round: number };
+		type Test = (e: Env) => boolean;
+		type Step = (e: Env) => "" | "stop" | "break" | "continue";
+		let protectedUses = 0, maybes = 0;
+		for (let seed = 1; seed <= 4000; seed++) {
+			let x = seed * 2654435761 >>> 0 || 1;
+			const rnd = (n: number): number => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x % n; };
+			const lines = [`global f = ${MON}`, "var v = state.upTime > 5"];
+			const statuses = new Map<number, { status: string; reachable: boolean }>();
+			let text = "";
+			const cond = (depth = 0): { text: string; test: Test } => {
+				const k = rnd(depth > 1 ? 7 : 10);
+				if (k < 2) return [{ text: MON, test: (e: Env) => e.facts[0] }, { text: "#sensors.filamentMonitors = 0", test: (e: Env) => !e.facts[0] }][k];
+				if (k === 2) return { text: "state.upTime > 5", test: (e) => e.facts[1] };
+				if (k === 3) return { text: "5 >= state.upTime", test: (e) => !e.facts[1] };
+				if (k === 4) return { text: "var.v", test: (e) => e.globals.get("v")! };
+				if (k === 5) return { text: "global.f", test: (e) => e.globals.get("f")! };
+				if (k === 6) return { text: "!exists(global.a)", test: (e) => !e.globals.has("a") };
+				const a = cond(depth + 1), b = cond(depth + 1);
+				if (k === 7) return { text: `!(${a.text})`, test: (e) => !a.test(e) };
+				return k === 8 ? { text: `(${a.text} && ${b.text})`, test: (e) => a.test(e) && b.test(e) } : { text: `(${a.text} || ${b.text})`, test: (e) => a.test(e) || b.test(e) };
+			};
+			const block = (depth: number, loop: boolean): Step => {
+				const pad = T.repeat(depth);
+				const steps = Array.from({ length: depth === 0 ? 5 : 1 + rnd(2) }, (): Step => {
+					const k = rnd(depth > 2 ? 7 : 12);
+					const line = lines.length;
+					if (k < 2) {
+						lines.push(pad + "echo global.a");
+						return (e) => {
+							const { status, reachable } = statuses.get(line)!;
+							const there = e.globals.has("a");
+							if (!reachable || (there ? status === "undefined" : status === "defined" || status === "unknown")) throw new Error(`seed ${seed}, line ${line + 1}: said ${reachable ? status : "never runs"}, but it ${there ? "exists" : "is missing"}\n${text}`);
+							return "";
+						};
+					}
+					if (k < 5) { lines.push(pad + "global a = 1"); return (e) => { e.globals.set("a", true); return ""; }; }
+					if (k === 5) {
+						const c = cond(1), name = rnd(2) ? "f" : "v";
+						lines.push(`${pad}set ${name === "f" ? "global" : "var"}.${name} = ${c.text}`);
+						return (e) => { e.globals.set(name, c.test(e)); return ""; };
+					}
+					if (k === 6) {
+						const act = loop ? (["M99", "break", "continue"] as const)[rnd(3)] : "M99";
+						if (depth === 0) { lines.push("G90"); return () => ""; }
+						lines.push(pad + act);
+						return () => (act === "M99" ? "stop" : act);
+					}
+					if (k === 7) {
+						lines.push(`${pad}while iterations < 2`);
+						const body = block(depth + 1, true);
+						return (e) => { for (let i = 0; i < 2; i++) { const r = body(e); if (r === "stop") return r; if (r === "break") break; } return ""; };
+					}
+					const arms = Array.from({ length: 1 + rnd(2) }, (_, i) => { const c = cond(); lines.push(`${pad}${i ? "elif" : "if"} ${c.text}`); return { test: c.test, body: block(depth + 1, loop) }; });
+					if (rnd(2)) { lines.push(pad + "else"); arms.push({ test: () => true, body: block(depth + 1, loop) }); }
+					return (e) => arms.find((a) => a.test(e))?.body(e) ?? "";
+				});
+				return (e) => { for (const step of steps) { const r = step(e); if (r !== "") return r; } return ""; };
+			};
+			const run = block(0, false);
+			text = src(...lines);
+			const { sites } = traceVariables(parseDocument(text), { globals: missing, afterCommands: (_l, g) => g });
+			for (const s of sites) if (s.role === "use" && s.name === "a") {
+				statuses.set(s.line, s);
+				if (s.status === "unknown") protectedUses++;
+				if (s.status === "maybe") maybes++;
+			}
+			for (let n = 0; n < 4; n++) {
+				const facts = [n % 2 === 1, n > 1];
+				run({ facts, globals: new Map([["f", facts[0]], ["v", facts[1]]]), round: 0 });
+			}
+		}
+		expect(protectedUses).toBeGreaterThan(200);
+		expect(maybes).toBeGreaterThan(200);
 	}, 60_000);
 });
