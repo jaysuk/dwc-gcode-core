@@ -5,17 +5,17 @@
  *    object model's own per-entry lifetime fields, found via `scripts/rrf-triage.mjs` (see
  *    `docs/tasks/12-release-model.md`'s Findings for `3.6.3..3.7.0-rc.1` and
  *    `docs/rrf-triage/3.7.0-rc.1..3.7.0-rc.2.md` for the rc.2 pass, both fully closed).
- *  - `changesFromDictionary()` — generated from task 10's `dictionary/commands.json`: any reviewed
+ *  - `dictionaryCommandEvents()` — generated from task 10's `dictionary/commands.json`: any reviewed
  *    command or parameter with a `since`/`until`/`deprecated` field becomes an `added`/`removed`/
  *    `deprecated` event automatically. Most reviewed entries don't have these fields yet (task 10's
  *    own scope was existence/shape, not version history) - this generator picks up whatever the
  *    dictionary is later filled in with, without needing this file touched again.
- *  - `changesFromObjectModel()` — generated from task 11's `src/objectmodel/schema.ts`
- *    (`OBJECT_MODEL_PATHS`), which already has real `since`/`until`/`deprecated` data for all 709
- *    tracked paths.
+ *  - `objectModelEvents()` — generated from task 11's `src/objectmodel/schema.ts`
+ *    (`OBJECT_MODEL_PATHS`), which already has real `since`/`until`/`deprecated` data for every
+ *    tracked path.
  *
  * `FEATURES` (`../firmware.js`) is a thin, named view over a handful of these events (task 12's own
- * decision) - `featureFromEvent` below resolves a feature's `since`/`source` from its event instead
+ * decision) - `featureFromEvent` there resolves a feature's `since`/`source` from its event instead
  * of duplicating them.
  */
 import { COMMANDS } from "../dictionary/commands.js";
