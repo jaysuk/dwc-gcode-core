@@ -2,6 +2,10 @@
 
 Hand-kept list of user-visible changes, in addition to the release workflow's own generated notes.
 
+## 1.43.1 - 2027-01-01
+
+- No change in behaviour. The header comment of `releases/changes` names its two event generators correctly.
+
 ## 1.43.0 - 2026-12-31
 
 - **`traceVariables`** recognises a condition it has met before. A global created under `if #sensors.filamentMonitors > 0` and used under that same condition is no longer `"maybe"` missing but `"unknown"`, however the condition is written (`0 < #x`, `#x != 0`, `#x >= 1`, the `else` of `#x = 0`, combined with `&&`/`||`, or kept in a `var`). A `set` of something the condition reads ends this.
