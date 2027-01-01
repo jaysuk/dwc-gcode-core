@@ -4,3 +4,6 @@ dist/
 node_modules/
 coverage/
 *.tgz
+
+# Knowledge graph built by graphify. Generated, and holds local paths.
+graphify-out/
